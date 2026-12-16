@@ -11,9 +11,9 @@ export const HOOK_Y = 0.002
 const loaded = new Set()
 
 // Thin steel wire. On the rail (`onRod`) the loop's free end dives behind the rod.
-const LOOP = 'M450 112 V70 C450 56 484 54 484 26 C484 5 468 -4 450 -4'
+const LOOP = 'M450 112 V76 C450 60 476 54 476 24 C476 6 464 -6 450 -6'
 export function Hook({ onRod = false, show = true }) {
-  const d = LOOP + (onRod ? ' C441 -4 432.75 -1.25 426.75 3.75' : ' C432 -4 417 7 417 25')
+  const d = LOOP + (onRod ? ' C437 -6 427 -1 424 7' : ' C436 -6 424 6 424 24')
   return (
     <svg
       viewBox="0 0 900 1000"
