@@ -1,0 +1,9 @@
+# dependencies and build output
+node_modules/
+dist/
+
+# raw photos (personal background), kept local
+photos-original/
+
+.env*
+.playwright-mcp/
