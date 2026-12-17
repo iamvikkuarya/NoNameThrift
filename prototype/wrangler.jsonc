@@ -20,6 +20,11 @@
     // Build with CLOUDFLARE_ENV=preview, then `wrangler deploy`.
     "preview": {
       "name": "no-name-thrift-preview",
+      // admin login is Cloudflare Access (email code). Neither value is secret; the allowed emails live in Cloudflare.
+      "vars": {
+        "TEAM_DOMAIN": "https://billowing-night-e164.cloudflareaccess.com",
+        "POLICY_AUD": "d7c39806dcd3ff4e5c6b3c055e6098834bc358b8b03d35da2ebac18fe24b8ace"
+      },
       "d1_databases": [
         { "binding": "DB", "database_name": "no-name-thrift-preview", "database_id": "a267877a-3808-43a1-9cd8-fa152d62046e" }
       ]

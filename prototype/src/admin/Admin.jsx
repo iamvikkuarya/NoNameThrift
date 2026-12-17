@@ -12,7 +12,7 @@ const STEPS = { photos: Photos, cutout: Cutout, align: Align, details: Details, 
 export function Admin() {
   const [hash, setHash] = useState(location.hash)
   const [pieces, setPieces] = useState(null)
-  const [locked, setLocked] = useState(!getKey())
+  const [locked, setLocked] = useState(false)
   const [error, setError] = useState('')
 
   useEffect(() => {

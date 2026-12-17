@@ -1,5 +1,7 @@
 // API for the shop and for /admin.html. Jacket details live in D1, photos in R2:
 // PHOTOS is what customers see, PRIVATE holds raw uploads and unfinished cutouts.
+import { accessAllows } from './access.js'
+
 const SLOTS = ['front', 'back', 'side', 'closeup']
 const TEXT = ['name', 'size', 'condition', 'about', 'fabric', 'chest', 'length', 'fit', 'flaws']
 const RAIL_MAX = 8
@@ -49,6 +51,7 @@ const forShop = (r) => ({
 })
 
 async function authed(request, env) {
+  if (env.TEAM_DOMAIN && env.POLICY_AUD) return accessAllows(request, env)
   if (!env.ADMIN_KEY) return false
   const hash = (s) => crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))
   const [a, b] = await Promise.all([hash(request.headers.get('x-admin-key') || ''), hash(env.ADMIN_KEY)])

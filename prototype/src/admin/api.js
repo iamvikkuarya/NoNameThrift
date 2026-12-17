@@ -5,9 +5,14 @@ export const setKey = (k) => (k ? localStorage.setItem(KEY, k) : localStorage.re
 async function request(path, opts = {}) {
   let res
   try {
-    res = await fetch(`/api/admin/${path}`, { ...opts, headers: { 'x-admin-key': getKey() ?? '', ...opts.headers } })
+    res = await fetch(`/api/admin/${path}`, { ...opts, redirect: 'manual', headers: { 'x-admin-key': getKey() ?? '', ...opts.headers } })
   } catch {
     throw new Error("Can't reach the server. Check your connection and try again.")
+  }
+  // the email-code session ran out: reloading lets Cloudflare ask for a new code
+  if (res.type === 'opaqueredirect') {
+    location.reload()
+    return new Promise(() => {})
   }
   if (!res.ok) {
     const e = new Error((await res.json().catch(() => null))?.error || `Request failed (${res.status})`)
