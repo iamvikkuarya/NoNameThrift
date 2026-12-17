@@ -84,7 +84,7 @@ export function Rest({ pieces, hiddenCodes, onOpen, geometry }) {
                     style={{ '--tilt': `${tiltFor(p.code)}deg`, opacity: hiddenCodes.includes(p.code) ? 0 : 1 }}
                     className="absolute inset-0 block origin-top [transform:rotate(var(--tilt))] [filter:drop-shadow(0_3px_6px_rgb(10_10_10/.16))] transition-transform duration-300 ease-out motion-reduce:transition-none [@media(hover:hover)]:group-hover:[transform:translateY(-8px)_rotate(0deg)_scale(1.04)]"
                   >
-                    <Garment src={p.front} eager sync />
+                    <Garment src={p.front} eager />
                   </span>
                 </span>
                 <span className="mt-3 block font-display text-lg font-extrabold uppercase leading-none md:text-xl">{p.name}</span>

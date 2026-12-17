@@ -32,9 +32,7 @@ export function Hook({ onRod = false, rod, show = true }) {
   )
 }
 
-// `sync`: paint the photo in the same frame it is shown. Without it, Safari decodes a photo
-// that was hidden in the background first, and it blinks in a moment late.
-export function Garment({ src, alt = '', eager = false, sync = false, hook = true, onReady }) {
+export function Garment({ src, alt = '', eager = false, hook = true, onReady }) {
   const img = useRef(null)
   const [ready, setReady] = useState(() => loaded.has(src))
   const done = () => {
@@ -55,7 +53,9 @@ export function Garment({ src, alt = '', eager = false, sync = false, hook = tru
         src={src}
         alt={alt}
         draggable={false}
-        decoding={sync ? 'sync' : 'async'}
+        // Never async: Safari would draw a new copy of the photo (product page, a size filter)
+        // a moment late, leaving an empty hanger on screen until then.
+        decoding="sync"
         loading={eager ? 'eager' : 'lazy'}
         onLoad={done}
         className="absolute inset-0 h-full w-full"
