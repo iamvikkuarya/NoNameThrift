@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Rail } from './components/Rail.jsx'
+import { EmptyRail, Rail } from './components/Rail.jsx'
 import { Rest } from './components/Rest.jsx'
 import { Detail } from './components/Detail.jsx'
 import { Footer } from './components/Footer.jsx'
@@ -8,7 +8,14 @@ import { Footer } from './components/Footer.jsx'
 // page is already on screen, so playing our animation on top of it looks broken.
 const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 
-export default function App({ stock: all }) {
+const NONE = []
+
+export default function App({ stock }) {
+  const loading = !stock
+  const all = stock ?? NONE
+  // the grid and its photos wait until the rail has what it needs, so they don't compete
+  const [railReady, setRailReady] = useState(false)
+  const onRailReady = useCallback(() => setRailReady(true), [])
   // Hero pieces hang on the rail; the rest of the stock sits in the grid below it.
   const pieces = useMemo(() => all.filter((p) => p.hero), [all])
   const rest = useMemo(() => all.filter((p) => !p.hero), [all])
@@ -111,8 +118,10 @@ export default function App({ stock: all }) {
             <p className="mt-3 type-label text-muted [@media(max-height:640px)]:hidden">One of one. Once it's gone, it's gone.</p>
           </div>
           <div className="mt-4 md:mt-5 [@media(max-height:640px)]:!mt-2">
-            {pieces.length > 0 ? (
-              <Rail pieces={pieces} openCode={open?.piece.code} hiddenCodes={views.map((v) => v.piece.code)} onOpen={openPiece} geometry={railGeometry} />
+            {loading ? (
+              <EmptyRail />
+            ) : pieces.length > 0 ? (
+              <Rail pieces={pieces} onReady={onRailReady} openCode={open?.piece.code} hiddenCodes={views.map((v) => v.piece.code)} onOpen={openPiece} geometry={railGeometry} />
             ) : (
               <p className="px-5 type-label text-muted md:px-10">
                 {rest.length > 0 ? 'Nothing on the rail right now · scroll for the rest' : 'Nothing on the rail right now · new pieces soon'}
@@ -122,9 +131,12 @@ export default function App({ stock: all }) {
         </main>
         </div>
 
-        <Rest pieces={rest} hiddenCodes={views.map((v) => v.piece.code)} onOpen={openPiece} geometry={restGeometry} />
-
-        <Footer />
+        {!loading && (railReady || !pieces.length) && (
+          <>
+            <Rest pieces={rest} hiddenCodes={views.map((v) => v.piece.code)} onOpen={openPiece} geometry={restGeometry} />
+            <Footer />
+          </>
+        )}
       </div>
 
       {views.map((v) => (

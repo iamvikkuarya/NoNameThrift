@@ -1,4 +1,4 @@
-import { StrictMode } from 'react'
+import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/big-shoulders'
 import '@fontsource-variable/schibsted-grotesk'
@@ -12,7 +12,7 @@ async function loadStock() {
   try {
     const res = await fetch(`api/pieces${preview ? `?preview=${encodeURIComponent(preview)}` : ''}`, {
       headers: preview ? { 'x-admin-key': localStorage.getItem('nnt-admin-key') ?? '' } : {},
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(20000),
     })
     if (!res.ok || !res.headers.get('content-type')?.includes('json')) throw new Error(res.status)
     return await res.json()
@@ -36,8 +36,19 @@ function Offline() {
   )
 }
 
-loadStock().then((stock) =>
-  createRoot(document.getElementById('root')).render(
-    <StrictMode>{stock ? <App stock={stock} /> : <Offline />}</StrictMode>,
-  ),
+// the request starts right away, but the headline and the rod don't wait for it
+const request = loadStock()
+
+function Root() {
+  const [stock, setStock] = useState() // undefined: still loading, null: failed
+  useEffect(() => {
+    request.then(setStock)
+  }, [])
+  return stock === null ? <Offline /> : <App stock={stock} />
+}
+
+createRoot(document.getElementById('root')).render(
+  <StrictMode>
+    <Root />
+  </StrictMode>,
 )

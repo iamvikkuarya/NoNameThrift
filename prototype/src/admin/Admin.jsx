@@ -79,6 +79,16 @@ function Login({ error, onDone }) {
   )
 }
 
+async function logOut() {
+  if (!confirm('Log out of the admin?')) return
+  setKey(null)
+  // on the live site the session belongs to Cloudflare Access; locally it's just the saved key
+  const viaAccess = await fetch('/cdn-cgi/access/get-identity')
+    .then((r) => r.ok && r.headers.get('content-type')?.includes('json'), () => false)
+  if (viaAccess) location.href = '/cdn-cgi/access/logout'
+  else location.reload()
+}
+
 function Inventory({ pieces, reload }) {
   const [tab, setTab] = useState('live')
   const [q, setQ] = useState('')
@@ -113,6 +123,7 @@ function Inventory({ pieces, reload }) {
   }
   return (
     <Screen title="Inventory" width="lg"
+      right={<button type="button" onClick={logOut} className="h-11 rounded-lg px-3 text-neutral-700 hover:bg-neutral-100">Log out</button>}
       footer={<Button onClick={add} disabled={busy}>Add a piece</Button>}>
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:gap-4">
       <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or code"

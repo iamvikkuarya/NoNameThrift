@@ -23,6 +23,9 @@ const SHIFT = { type: 'spring', stiffness: 210, damping: 24 }
 const TURN = { type: 'spring', stiffness: 130, damping: 15, mass: 0.9 }
 const SHADOW = { filter: 'drop-shadow(0 3px 6px rgb(10 10 10 / .16))' }
 
+// On landing, the jackets are pushed on from the right, one after another, and swing to a stop.
+const ENTER = { duration: 1.05, stagger: 0.085, ease: [0.22, 1, 0.36, 1], lag: -26, stop: 46 }
+
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
 
 // All of the rail's measurements, in px. The rod is a parabola from `end` to
@@ -99,13 +102,16 @@ function partFor(index, active, size) {
   return Math.sign(d) * size.part * 0.85 ** (Math.abs(d) - 1)
 }
 
-function Piece({ piece, index, count, active, hidden, size, scrollX, sway, sim, reduced, register, onFocus, onKeyOpen }) {
+function Piece({ piece, index, count, intro, active, hidden, size, scrollX, sway, sim, reduced, register, onFocus, onKeyOpen }) {
   const { w, h, pitch, forward } = size
   const facing = active === index
   const targetX = partFor(index, active, size)
   const restLean = LEAN[index % LEAN.length]
 
   const x = useMotionValue(0)
+  // how far the piece still is from its place while it enters; off-screen until the photos are in
+  const enter = useMotionValue(intro === 'done' ? 0 : size.vw * 3)
+  const shift = useTransform(() => x.get() + enter.get())
   const scale = useMotionValue(1)
   const lean = useMotionValue(restLean)
   const swing = useMotionValue(0)
@@ -132,7 +138,22 @@ function Piece({ piece, index, count, active, hidden, size, scrollX, sway, sim, 
   const base = size.pad + (index + 0.5) * pitch
   const geo = useRef()
   geo.current = { base, size }
-  const y = useTransform(() => hookY(geo.current.base + x.get() - scrollX.get(), geo.current.size))
+  const y = useTransform(() => hookY(geo.current.base + x.get() + enter.get() - scrollX.get(), geo.current.size))
+  useEffect(() => {
+    if (intro === 'wait') return
+    if (intro === 'done') return enter.jump(0)
+    const { base, size } = geo.current
+    const left = base - scrollX.get() - size.w / 2
+    if (left + size.w < 0) return enter.jump(0)
+    const rank = Math.min(count - 1, Math.max(0, Math.round((left + size.w * 0.75) / size.pitch)))
+    const delay = rank * ENTER.stagger
+    enter.jump(Math.max(0, size.vw - left))
+    const run = animate(enter, 0, { duration: ENTER.duration, delay, ease: ENTER.ease })
+    // the hem trails while it travels, then carries on past when the hook stops
+    sim.kick(index, ENTER.lag, delay + 0.05)
+    sim.kick(index, ENTER.stop, delay + ENTER.duration * 0.42)
+    return () => run.stop()
+  }, [intro, count, index, enter, scrollX, sim])
   const rotate = useTransform(
     () =>
       lean.get() +
@@ -142,7 +163,7 @@ function Piece({ piece, index, count, active, hidden, size, scrollX, sway, sim, 
   useLayoutEffect(() => {
     // the transforms only recompute when a motion value changes; a resize isn't one
     y.set(hookY(base + x.get() - scrollX.get(), size))
-  }, [base, size, x, y, scrollX])
+  }, [base, size, x, enter, y, scrollX])
   const wasFacing = useRef(facing)
   const wasHidden = useRef(hidden)
   // hangs still while it is away in the detail view, and lands with a small swing
@@ -200,7 +221,7 @@ function Piece({ piece, index, count, active, hidden, size, scrollX, sway, sim, 
           top: -h * HOOK_Y,
           width: w,
           height: h,
-          x,
+          x: shift,
           y,
           scale,
           rotate,
@@ -231,7 +252,9 @@ function Piece({ piece, index, count, active, hidden, size, scrollX, sway, sim, 
         )}
         <motion.div className="absolute inset-0" style={{ rotateY: frontTurn, opacity: frontShow, transformPerspective: 1400 }}>
           <div className="absolute inset-0" style={SHADOW}>
-            <Garment src={piece.front} hook={false} eager onReady={piece.side ? undefined : photoReady} />
+            {(intro !== 'wait' || front || !piece.side || index === Math.floor((count - 1) / 2)) && (
+              <Garment src={piece.front} hook={false} eager onReady={piece.side ? undefined : photoReady} />
+            )}
           </div>
         </motion.div>
       </motion.div>
@@ -309,6 +332,24 @@ function Rod({ size }) {
   )
 }
 
+const railHeight = (size) => Math.round(size.top + size.sag + size.h * size.forward + 24)
+
+// The rod on its own, drawn while the stock is still on its way. Same size as a full rail,
+// so nothing shifts when the jackets arrive.
+export function EmptyRail() {
+  const size = useSizes(8)
+  return (
+    <section aria-label="Pieces on the rail" aria-busy="true">
+      <div className="relative" style={{ height: railHeight(size) }}>
+        <Rod size={size} />
+      </div>
+      <div className="flex min-h-14 flex-col items-center px-6 text-center">
+        <p className="animate-pulse pt-2 type-label text-muted motion-reduce:animate-none">Bringing out the rail…</p>
+      </div>
+    </section>
+  )
+}
+
 // On a phone the clothes must not scroll natively: their height on the curved rod is
 // computed in JS, which runs a frame behind a swipe, and the hooks would bob off the rod.
 // So the list is pinned and moved by the same value as the heights, and the native
@@ -325,14 +366,48 @@ function Track({ size, n, children }) {
   )
 }
 
-export function Rail({ pieces, openCode, hiddenCodes, onOpen, geometry }) {
+export function Rail({ pieces, onReady, openCode, hiddenCodes, onOpen, geometry }) {
   const scroller = useRef(null)
   const size = useSizes(pieces.length)
   const reduced = useReducedMotion()
   const [hover, setHover] = useState(null)
   const [centre, setCentre] = useState(0)
+  // 'wait' until the photos are in, 'run' while the jackets come on, then 'done'
+  const [intro, setIntro] = useState(() => (reduced || document.hidden ? 'done' : 'wait'))
+  useEffect(() => {
+    if (reduced) return setIntro('done')
+    let live = true
+    let timer
+    // wait for the photos that will be on screen (and, on a phone, the front of the one
+    // that turns to face you). A very bad connection gets the animation after 12s anyway.
+    const mid = Math.floor((pieces.length - 1) / 2)
+    const seen = size.phone
+      ? pieces.slice(Math.max(0, mid - 2), mid + 3)
+      : pieces.filter((_, i) => size.pad + i * size.pitch < size.vw + size.w)
+    const urls = seen.map((p) => p.side || p.front)
+    if (size.phone) urls.push(pieces[mid].front)
+    const photos = urls.map((url) => {
+      const img = new Image()
+      img.fetchPriority = 'high'
+      img.src = url
+      return img.decode().catch(() => {})
+    })
+    Promise.race([Promise.all(photos), new Promise((ok) => setTimeout(ok, 12000))]).then(() => {
+      if (!live) return
+      setIntro((v) => (v === 'done' ? v : 'run'))
+      timer = setTimeout(() => setIntro('done'), (ENTER.duration + (pieces.length - 1) * ENTER.stagger + 0.05) * 1000)
+    })
+    return () => {
+      live = false
+      clearTimeout(timer)
+    }
+  }, [reduced]) // eslint-disable-line
+  useEffect(() => {
+    if (intro !== 'wait') onReady?.()
+  }, [intro, onReady])
   // Phone: whichever piece is in the middle faces you. Wider: whichever is hovered or focused.
-  const active = size.phone ? centre : hover
+  // Nobody faces you until they have all arrived.
+  const active = intro !== 'done' ? null : size.phone ? centre : hover
   const activeRef = useRef(null)
   activeRef.current = active
   const items = useRef(new Map())
@@ -615,7 +690,7 @@ export function Rail({ pieces, openCode, hiddenCodes, onOpen, geometry }) {
         <Rod size={size} />
         <div
           ref={scroller}
-          className="rail-scroll relative isolate overflow-x-auto overflow-y-hidden"
+          className={`rail-scroll relative isolate overflow-y-hidden ${intro === 'done' ? 'overflow-x-auto' : 'pointer-events-none overflow-x-hidden'}`}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={endDrag}
@@ -638,7 +713,7 @@ export function Rail({ pieces, openCode, hiddenCodes, onOpen, geometry }) {
               // phone: one screen wide, so it has room to stick; the pieces overflow it
               width: size.phone ? size.vw - 2 * size.pad : n * size.pitch,
               paddingInline: size.pad,
-              height: Math.round(size.top + size.sag + size.h * size.forward + 24),
+              height: railHeight(size),
             }}
           >
             {pieces.map((p, i) => (
@@ -647,6 +722,7 @@ export function Rail({ pieces, openCode, hiddenCodes, onOpen, geometry }) {
                 piece={p}
                 index={i}
                 count={n}
+                intro={intro}
                 active={active}
                 hidden={hiddenCodes.includes(p.code)}
                 size={size}
@@ -665,7 +741,9 @@ export function Rail({ pieces, openCode, hiddenCodes, onOpen, geometry }) {
       </div>
 
       <div className="flex min-h-14 flex-col items-center px-6 text-center" aria-live="polite">
-        {shown ? (
+        {intro === 'wait' ? (
+          <p className="animate-pulse pt-2 type-label text-muted motion-reduce:animate-none">Bringing out the rail…</p>
+        ) : shown ? (
           <motion.div key={shown.code} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22 }}>
             <p className="font-display text-2xl font-extrabold uppercase leading-none">{shown.name}</p>
             <p className="mt-1.5 type-meta text-muted">
