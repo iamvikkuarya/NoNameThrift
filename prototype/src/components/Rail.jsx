@@ -437,6 +437,35 @@ export function Rail({ pieces, onReady, openCode, hiddenCodes, onOpen, geometry 
       sim.kick(i, out * PHYS.push * calm * Math.abs(b - a) * PHYS.pushFalloff ** steps, steps * PHYS.ripple)
     }
   }, [active, size, pieces.length, sim])
+  // Scrolling the page knocks the jackets a little, and they settle by themselves.
+  useEffect(() => {
+    if (intro !== 'done' || openCode || reduced) return
+    let timer = 0
+    let last = -Infinity
+    const onScroll = () => {
+      if (timer || performance.now() - last < PHYS.scrollEvery) return
+      const y0 = window.scrollY
+      const t0 = performance.now()
+      // measure over a few frames, a single scroll event says nothing about speed
+      timer = setTimeout(() => {
+        timer = 0
+        const box = scroller.current?.getBoundingClientRect()
+        if (!box || box.bottom < 0 || box.top > window.innerHeight) return
+        const speed = (window.scrollY - y0) / (performance.now() - t0)
+        const over = Math.abs(speed) - PHYS.scrollDeadZone
+        if (over <= 0) return
+        last = performance.now()
+        const kick = Math.sign(speed) * Math.min(PHYS.scrollMax, 5 + PHYS.scroll * over)
+        for (let i = 0; i < pieces.length; i++)
+          sim.kick(i, kick * (0.7 + 0.3 * ((i * 0.618034) % 1)), i * PHYS.ripple * 0.6)
+      }, 90)
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      clearTimeout(timer)
+    }
+  }, [intro, openCode, reduced, pieces.length, sim])
   const restoring = useRef(false)
   const openedByKey = useRef(false)
   const drag = useRef(null)

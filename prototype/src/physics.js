@@ -20,6 +20,11 @@ export const PHYS = {
   ripple: 0.06, // s for the knock to travel one jacket along
   turn: 16, // deg/s as a jacket turns to face you
   land: 24, // deg/s as a jacket is hung back up from the detail view
+  // the page being scrolled up or down
+  scroll: 9, // deg/s of kick per px/ms of scroll speed
+  scrollDeadZone: 0.15, // px/ms; slower than this does nothing
+  scrollMax: 20, // deg/s, cap for a single kick
+  scrollEvery: 450, // ms between kicks, so a long scroll doesn't wind them up
 }
 
 const STEP = 1 / 240
