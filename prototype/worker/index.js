@@ -4,6 +4,7 @@ const SLOTS = ['front', 'back', 'side', 'closeup']
 const TEXT = ['name', 'size', 'condition', 'about', 'fabric', 'chest', 'length', 'fit', 'flaws']
 const RAIL_MAX = 8
 
+const NO_STORAGE = "Photo storage isn't switched on yet."
 const json = (data, status = 200) => Response.json(data, { status, headers: { 'cache-control': 'no-store' } })
 const fail = (status, error) => json({ error }, status)
 const codeFor = (n) => `NN-${String(n).padStart(3, '0')}`
@@ -129,7 +130,7 @@ async function admin(request, env, path) {
   }
   if (!rest && method === 'DELETE') {
     if (row.status !== 'draft') return fail(400, 'Only drafts can be deleted. Mark it sold instead.')
-    for (const bucket of [env.PHOTOS, env.PRIVATE]) {
+    for (const bucket of [env.PHOTOS, env.PRIVATE].filter(Boolean)) {
       const { objects } = await bucket.list({ prefix: `${code}/` })
       if (objects.length) await bucket.delete(objects.map((o) => o.key))
     }
@@ -161,6 +162,7 @@ async function admin(request, env, path) {
   const p = rest?.match(/^photos\/(\w+)(?:\/(orig|cut|final))?$/)
   if (!p || !SLOTS.includes(p[1])) return fail(404, 'Not found')
   const [, slot, kind] = p
+  if (!env.PHOTOS || !env.PRIVATE || !env.IMAGES) return fail(503, NO_STORAGE)
   const key = (k) => `${code}/${slot}-${k}`
   const publish = async (bytes) => {
     const name = `${code}/${slot}-${Date.now()}.webp`
@@ -212,6 +214,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url)
     if (url.pathname.startsWith('/media/')) {
+      if (!env.PHOTOS) return new Response(NO_STORAGE, { status: 503 })
       const obj = await env.PHOTOS.get(decodeURIComponent(url.pathname.slice(7)))
       if (!obj) return new Response('Not found', { status: 404 })
       return new Response(obj.body, { headers: { 'content-type': 'image/webp', 'cache-control': 'public, max-age=31536000, immutable' } })

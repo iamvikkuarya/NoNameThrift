@@ -14,5 +14,15 @@
     { "binding": "PRIVATE", "bucket_name": "no-name-thrift-private" }
   ],
   // background removal and webp conversion run on Cloudflare, also in dev
-  "images": { "binding": "IMAGES", "remote": true }
+  "images": { "binding": "IMAGES", "remote": true },
+  "env": {
+    // temporary link for friends to review. Own database, no photo storage, so no uploads.
+    // Build with CLOUDFLARE_ENV=preview, then `wrangler deploy`.
+    "preview": {
+      "name": "no-name-thrift-preview",
+      "d1_databases": [
+        { "binding": "DB", "database_name": "no-name-thrift-preview", "database_id": "a267877a-3808-43a1-9cd8-fa152d62046e" }
+      ]
+    }
+  }
 }
