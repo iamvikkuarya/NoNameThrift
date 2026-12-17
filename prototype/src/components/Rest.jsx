@@ -16,7 +16,7 @@ export function Rest({ pieces, hiddenCodes, onOpen, geometry }) {
   useLayoutEffect(() => {
     geometry.current = (code, home = false) => {
       const btn = root.current?.querySelector(`[data-rest="${code}"]`)
-      if (!btn) return null
+      if (!btn || btn.closest('li').hidden) return null
       const box = btn.querySelector('[data-box]').getBoundingClientRect()
       const art = btn.querySelector('[data-art]')
       // on the way in, include however far the hover lift has got; on the way home, land at rest
@@ -37,8 +37,6 @@ export function Rest({ pieces, hiddenCodes, onOpen, geometry }) {
 
   if (!pieces.length) return null
   const sizes = SIZES.filter((s) => pieces.some((p) => p.size === s))
-  const shown = filter ? pieces.filter((p) => p.size === filter) : pieces
-
   return (
     <section ref={root} id="the-rest" aria-labelledby="rest-title" className="px-5 py-14 md:px-10 md:py-20">
       <div>
@@ -65,8 +63,9 @@ export function Rest({ pieces, hiddenCodes, onOpen, geometry }) {
         </div>
 
         <ul className="mt-10 grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-3 md:gap-x-8 md:gap-y-14 lg:grid-cols-4">
-          {shown.map((p) => (
-            <li key={p.code}>
+          {/* filtered-out pieces are only hidden: removing them would reload their photos on the way back */}
+          {pieces.map((p) => (
+            <li key={p.code} hidden={filter != null && p.size !== filter}>
               <button
                 type="button"
                 data-rest={p.code}
@@ -85,7 +84,7 @@ export function Rest({ pieces, hiddenCodes, onOpen, geometry }) {
                     style={{ '--tilt': `${tiltFor(p.code)}deg`, opacity: hiddenCodes.includes(p.code) ? 0 : 1 }}
                     className="absolute inset-0 block origin-top [transform:rotate(var(--tilt))] [filter:drop-shadow(0_3px_6px_rgb(10_10_10/.16))] transition-transform duration-300 ease-out motion-reduce:transition-none [@media(hover:hover)]:group-hover:[transform:translateY(-8px)_rotate(0deg)_scale(1.04)]"
                   >
-                    <Garment src={p.front} />
+                    <Garment src={p.front} eager sync />
                   </span>
                 </span>
                 <span className="mt-3 block font-display text-lg font-extrabold uppercase leading-none md:text-xl">{p.name}</span>
