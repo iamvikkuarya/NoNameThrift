@@ -1,19 +1,17 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Rail } from './components/Rail.jsx'
 import { Rest } from './components/Rest.jsx'
 import { Detail } from './components/Detail.jsx'
 import { Footer } from './components/Footer.jsx'
-import { pieces as all } from './data/pieces.js'
 
 // iOS animates its own back/forward swipe: by the time we hear about it, the other
 // page is already on screen, so playing our animation on top of it looks broken.
 const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 
-// Hero pieces hang on the rail; the rest of the stock sits in the grid below it.
-const pieces = all.filter((p) => p.hero && !p.sold)
-const rest = all.filter((p) => !p.hero && !p.sold)
-
-export default function App() {
+export default function App({ stock: all }) {
+  // Hero pieces hang on the rail; the rest of the stock sits in the grid below it.
+  const pieces = useMemo(() => all.filter((p) => p.hero), [all])
+  const rest = useMemo(() => all.filter((p) => !p.hero), [all])
   // Usually zero or one. A closing view stays mounted until its piece has landed on
   // the rail, so opening another piece meanwhile doesn't cut its flight short.
   const [views, setViews] = useState([])
@@ -65,13 +63,13 @@ export default function App() {
       if (view && view.piece.code !== code) closers.current.get(view.id)?.({ instant })
       else if (!view && code) {
         // Forward, back onto a piece
-        const piece = all.find((p) => p.code === code && !p.sold)
+        const piece = all.find((p) => p.code === code)
         if (piece) openPiece(piece, instant)
       }
     }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
-  }, [openPiece])
+  }, [openPiece, all])
 
   const locked = views.length > 0
   useLayoutEffect(() => {
@@ -113,7 +111,13 @@ export default function App() {
             <p className="mt-3 type-label text-muted [@media(max-height:640px)]:hidden">One of one. Once it's gone, it's gone.</p>
           </div>
           <div className="mt-4 md:mt-5 [@media(max-height:640px)]:!mt-2">
-            <Rail pieces={pieces} openCode={open?.piece.code} hiddenCodes={views.map((v) => v.piece.code)} onOpen={openPiece} geometry={railGeometry} />
+            {pieces.length > 0 ? (
+              <Rail pieces={pieces} openCode={open?.piece.code} hiddenCodes={views.map((v) => v.piece.code)} onOpen={openPiece} geometry={railGeometry} />
+            ) : (
+              <p className="px-5 type-label text-muted md:px-10">
+                {rest.length > 0 ? 'Nothing on the rail right now · scroll for the rest' : 'Nothing on the rail right now · new pieces soon'}
+              </p>
+            )}
           </div>
         </main>
         </div>

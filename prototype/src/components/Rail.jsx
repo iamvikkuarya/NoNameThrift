@@ -213,7 +213,7 @@ function Piece({ piece, index, count, active, hidden, size, scrollX, sway, sim, 
         <button
           type="button"
           data-code={piece.code}
-          aria-label={`${piece.name}, ₹${piece.price}, size ${piece.size}. Open`}
+          aria-label={`${piece.name}, ${piece.sold ? 'sold' : `₹${piece.price}`}, size ${piece.size}. Open`}
           aria-haspopup="dialog"
           onFocus={(e) => e.currentTarget.matches(':focus-visible') && onFocus(index)}
           onClick={(e) => e.detail === 0 && onKeyOpen(piece)}
@@ -669,7 +669,8 @@ export function Rail({ pieces, openCode, hiddenCodes, onOpen, geometry }) {
           <motion.div key={shown.code} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22 }}>
             <p className="font-display text-2xl font-extrabold uppercase leading-none">{shown.name}</p>
             <p className="mt-1.5 type-meta text-muted">
-              {shown.code} · size {shown.size} · <span className="text-ink">₹{shown.price.toLocaleString('en-IN')}</span>
+              {shown.code} · size {shown.size} · <span className={shown.sold ? 'line-through' : 'text-ink'}>₹{shown.price.toLocaleString('en-IN')}</span>
+              {shown.sold && <span className="ml-2 bg-red px-1.5 py-0.5 text-ink">Sold</span>}
             </p>
           </motion.div>
         ) : (

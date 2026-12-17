@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "no-name-thrift",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-06-01",
+  "assets": { "not_found_handling": "single-page-application", "run_worker_first": ["/api/*", "/media/*"] },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "no-name-thrift", "database_id": "00000000-0000-0000-0000-000000000000" }
+  ],
+  "r2_buckets": [
+    // what customers see
+    { "binding": "PHOTOS", "bucket_name": "no-name-thrift-photos" },
+    // raw photos (they show the room): never served without the admin key
+    { "binding": "PRIVATE", "bucket_name": "no-name-thrift-private" }
+  ],
+  // background removal and webp conversion run on Cloudflare, also in dev
+  "images": { "binding": "IMAGES", "remote": true }
+}

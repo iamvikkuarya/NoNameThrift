@@ -7,3 +7,7 @@ photos-original/
 
 .env*
 .playwright-mcp/
+
+# local Cloudflare emulation (holds uploaded photos) and local secrets
+.wrangler/
+.dev.vars

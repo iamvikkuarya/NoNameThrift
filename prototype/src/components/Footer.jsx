@@ -48,11 +48,11 @@ export function Footer() {
 
         <nav aria-label="Footer">
           <p className={label}>Go to</p>
-          <div className="mt-2 grid md:mt-4 md:gap-3">
+          <div className="mt-2 grid grid-flow-col grid-cols-2 grid-rows-2 gap-x-4 md:mt-4 md:grid-flow-row md:grid-cols-1 md:grid-rows-none md:gap-3">
             <button type="button" className={link} onClick={() => scrollToY()}>The rail</button>
             <button type="button" className={link} onClick={() => scrollToY(document.getElementById('the-rest'))}>The rest</button>
             <a className={link} href={DM} target="_blank" rel="noopener noreferrer">DM us</a>
-            <a className={link} href={IG} target="_blank" rel="noopener noreferrer">Instagram</a>
+            <a className={link} href="admin.html">Vault</a>
           </div>
         </nav>
       </div>

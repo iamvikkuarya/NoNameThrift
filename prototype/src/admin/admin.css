@@ -1,0 +1,7 @@
+@import "tailwindcss";
+
+body {
+  background: #f4f4f4;
+  color: #111;
+  -webkit-text-size-adjust: 100%;
+}

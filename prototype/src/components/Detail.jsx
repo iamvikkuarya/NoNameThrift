@@ -331,7 +331,10 @@ export function Detail({ id, piece, from, instant, closing: isClosing, flights, 
           <h2 id="piece-name" className="mt-3 text-balance font-display text-5xl font-extrabold uppercase leading-[0.88] md:text-6xl lg:text-7xl">
             {piece.name}
           </h2>
-          <p className="mt-4 font-display text-4xl font-bold">₹{piece.price.toLocaleString('en-IN')}</p>
+          <p className="mt-4 flex items-center gap-3 font-display text-4xl font-bold">
+            <span className={piece.sold ? 'text-muted line-through decoration-2' : ''}>₹{piece.price.toLocaleString('en-IN')}</span>
+            {piece.sold && <span className="bg-red px-3 py-1 text-2xl font-extrabold uppercase leading-none tracking-[0.06em] text-ink">Sold</span>}
+          </p>
           {piece.about && <p className="mt-4 max-w-md text-lg leading-snug text-muted">{piece.about}</p>}
           <dl className="mt-6 grid gap-2.5">
             {rows.map(([k, v]) => (
@@ -347,6 +350,15 @@ export function Detail({ id, piece, from, instant, closing: isClosing, flights, 
               <p className="mt-2 text-sm">{piece.flaws}</p>
             </div>
           )}
+          {piece.sold ? (
+            <div className="mt-6 grid gap-4">
+              <p className="text-sm text-muted">This one found a home. Every piece is one of one, so it won't be back.</p>
+              <a href="https://www.instagram.com/noname.thrift04/" target="_blank" rel="noopener noreferrer" className={`${btn} border border-ink`}>
+                Follow for the next one <span aria-hidden="true">→</span>
+              </a>
+            </div>
+          ) : (
+          <>
           <div className="mt-6 grid gap-2">
             <a
               href="https://ig.me/m/noname.thrift04"
@@ -365,6 +377,8 @@ export function Detail({ id, piece, from, instant, closing: isClosing, flights, 
               ? `Now paste ${piece.code} into the DM so we know which one you want.`
               : 'Copy the code, open the DM, paste it in. That is the whole checkout.'}
           </p>
+          </>
+          )}
         </motion.div>
 
         {piece.closeup && (

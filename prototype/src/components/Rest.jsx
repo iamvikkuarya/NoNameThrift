@@ -71,7 +71,7 @@ export function Rest({ pieces, hiddenCodes, onOpen, geometry }) {
                 type="button"
                 data-rest={p.code}
                 aria-haspopup="dialog"
-                aria-label={`${p.name}, ₹${p.price}, size ${p.size}. Open`}
+                aria-label={`${p.name}, ${p.sold ? 'sold' : `₹${p.price}`}, size ${p.size}. Open`}
                 onClick={(e) => {
                   openedByKey.current = e.detail === 0
                   onOpen(p)
@@ -79,6 +79,7 @@ export function Rest({ pieces, hiddenCodes, onOpen, geometry }) {
                 className="group block w-full cursor-pointer text-left outline-none focus-visible:ring-2 focus-visible:ring-red focus-visible:ring-offset-4 focus-visible:ring-offset-paper"
               >
                 <span data-box className="relative block aspect-[9/10]">
+                  {p.sold && <span className="absolute right-0 top-1 z-10 bg-red px-2 py-1 type-label text-ink">Sold</span>}
                   <span
                     data-art
                     style={{ '--tilt': `${tiltFor(p.code)}deg`, opacity: hiddenCodes.includes(p.code) ? 0 : 1 }}
@@ -89,7 +90,7 @@ export function Rest({ pieces, hiddenCodes, onOpen, geometry }) {
                 </span>
                 <span className="mt-3 block font-display text-lg font-extrabold uppercase leading-none md:text-xl">{p.name}</span>
                 <span className="mt-1.5 block type-meta text-muted">
-                  {p.code} · size {p.size}<span className="hidden md:inline"> · </span><span className="block text-ink md:inline">₹{p.price.toLocaleString('en-IN')}</span>
+                  {p.code} · size {p.size}<span className="hidden md:inline"> · </span><span className={`block md:inline ${p.sold ? 'line-through' : 'text-ink'}`}>₹{p.price.toLocaleString('en-IN')}</span>
                 </span>
               </button>
             </li>
