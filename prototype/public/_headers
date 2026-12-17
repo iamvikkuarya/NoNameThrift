@@ -1,0 +1,5 @@
+# Without this every photo is re-checked with the server each time it is drawn,
+# and Safari shows an empty hanger until the answer comes back.
+/pieces/*
+  ! Cache-Control
+  Cache-Control: public, max-age=604800
