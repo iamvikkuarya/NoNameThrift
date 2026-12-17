@@ -38,6 +38,18 @@ export function Admin() {
     if (!locked) reload()
   }, [locked, reload])
 
+  // Back/Forward can bring this page out of the browser's memory without asking the
+  // server, including after logging out. Load it for real so the login is checked.
+  useEffect(() => {
+    const on = (e) => {
+      if (!e.persisted) return
+      document.documentElement.style.visibility = 'hidden'
+      location.reload()
+    }
+    addEventListener('pageshow', on)
+    return () => removeEventListener('pageshow', on)
+  }, [])
+
   // the key was changed or revoked while we were in here
   useEffect(() => {
     addEventListener('nnt-unauthorised', reload)
@@ -85,8 +97,11 @@ async function logOut() {
   // on the live site the session belongs to Cloudflare Access; locally it's just the saved key
   const viaAccess = await fetch('/cdn-cgi/access/get-identity')
     .then((r) => r.ok && r.headers.get('content-type')?.includes('json'), () => false)
-  if (viaAccess) location.href = '/cdn-cgi/access/logout'
-  else location.reload()
+  if (viaAccess) {
+    // replace, so Back doesn't lead to the admin
+    document.documentElement.style.visibility = 'hidden'
+    location.replace('/cdn-cgi/access/logout')
+  } else location.reload()
 }
 
 function Inventory({ pieces, reload }) {
