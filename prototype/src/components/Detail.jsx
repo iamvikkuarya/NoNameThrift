@@ -1,10 +1,16 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 'motion/react'
-import { ASPECT, Garment } from './Garment.jsx'
+import { ASPECT, Garment, Hook } from './Garment.jsx'
+
+// same soft shadow as on the rail and the grid, so nothing pops when a piece takes off or lands
+const SHADOW = { filter: 'drop-shadow(0 3px 6px rgb(10 10 10 / .16))' }
 
 const TRAVEL = { type: 'spring', stiffness: 190, damping: 25, mass: 0.9 }
 const HOME = { type: 'spring', stiffness: 260, damping: 31, mass: 0.8 }
 const TURN = { type: 'spring', stiffness: 90, damping: 13, mass: 1 }
+// back -> front, before a piece showing its back is closed
+const UNFLIP = { duration: 0.45, ease: [0.45, 0, 0.25, 1] }
 // side <-> front during the trip to and from the rail
 const POSE = { duration: 0.42, ease: [0.45, 0, 0.25, 1] }
 
@@ -26,7 +32,7 @@ async function copy(text) {
   }
 }
 
-export function Detail({ piece, geometry, onClosing, onClosed }) {
+export function Detail({ id, piece, from, instant, closing: isClosing, flights, closers, geometry, onClosing, onCovered, onClosed }) {
   const reduced = useReducedMotion()
   // the large view's resting place; never transformed, so it is safe to measure
   const slot = useRef(null)
@@ -47,6 +53,8 @@ export function Detail({ piece, geometry, onClosing, onClosed }) {
   const backFade = useMotionValue(0)
   // Same turn as on the rail: 0 = side-on, 1 = facing you, photos swap while edge-on.
   const pose = useMotionValue(1)
+  // 1 = hook curled over the rail's rod, 0 = hanging free
+  const rod = useMotionValue(0)
   const sideTurn = useTransform(pose, (p) => p * 180)
   const frontTurn = useTransform(pose, (p) => (p - 1) * 180)
   const sideShow = useTransform(pose, (p) => (p < 0.5 ? 1 : 0))
@@ -55,8 +63,25 @@ export function Detail({ piece, geometry, onClosing, onClosed }) {
   const [showBack, setShowBack] = useState(false)
   const [copied, setCopied] = useState(null)
 
+  // where the garment is on screen right now, for a view that takes over mid-flight
+  useLayoutEffect(() => {
+    const map = flights.current
+    map.set(id, () => {
+      const r = slot.current.getBoundingClientRect()
+      return {
+        left: r.left + r.width / 2 + x.get() - (r.width * scale.get()) / 2,
+        top: r.top + y.get(),
+        width: r.width * scale.get(),
+        rotate: rotate.get(),
+        pose: pose.get(),
+        rail: rod.get() > 0.5,
+      }
+    })
+    return () => map.delete(id)
+  }, [id, flights, x, y, scale, rotate, pose, rod])
+
   const fromRail = useCallback((home = false) => {
-    const g = geometry.current?.(piece.code, home)
+    const g = (!home && from) || geometry.current?.(piece.code, home)
     const r = slot.current.getBoundingClientRect()
     if (!g) return null
     // Both boxes scale and rotate from their top centre, which is where the hook is.
@@ -66,15 +91,20 @@ export function Detail({ piece, geometry, onClosing, onClosed }) {
       scale: g.width / r.width,
       rotate: g.rotate,
       side: g.side,
+      rail: g.rail,
       pose: g.pose,
     }
-  }, [geometry, piece.code])
+  }, [geometry, piece.code, from])
 
   useLayoutEffect(() => {
     const runs = []
     alive.current = true
     art.jump(1)
-    if (reduced) {
+    if (instant) {
+      // arrived by a browser gesture, which has already done the animating
+      veil.jump(1)
+      info.jump(1)
+    } else if (reduced) {
       art.jump(0)
       runs.push(animate(art, 1, { duration: 0.25 }))
     } else {
@@ -84,6 +114,10 @@ export function Detail({ piece, geometry, onClosing, onClosed }) {
         y.jump(f.y)
         scale.jump(f.scale)
         rotate.jump(f.rotate)
+        if (f.rail) {
+          rod.jump(1)
+          runs.push(animate(rod, 0, POSE))
+        }
         // picks up wherever the piece is in its turn, side-on or halfway round
         if (f.pose != null && f.pose < 1) {
           pose.jump(Math.max(0, f.pose))
@@ -92,9 +126,8 @@ export function Detail({ piece, geometry, onClosing, onClosed }) {
         runs.push(animate(x, 0, TRAVEL), animate(y, 0, TRAVEL), animate(scale, 1, TRAVEL), animate(rotate, 0, TRAVEL))
       }
     }
-    runs.push(animate(veil, 1, { duration: 0.3 }), animate(info, 1, { duration: 0.35, delay: reduced ? 0 : 0.16 }))
+    if (!instant) runs.push(animate(veil, 1, { duration: 0.3 }), animate(info, 1, { duration: 0.35, delay: reduced ? 0 : 0.16 }))
     closeBtn.current.focus({ preventScroll: true })
-    document.documentElement.style.overflow = 'hidden'
     return () => {
       // StrictMode runs this effect twice on mount. Put everything back to rest so the
       // second run starts from the same state as the first.
@@ -105,27 +138,47 @@ export function Detail({ piece, geometry, onClosing, onClosed }) {
       scale.jump(1)
       rotate.jump(0)
       pose.jump(1)
+      rod.jump(0)
       veil.jump(0)
       info.jump(0)
-      document.documentElement.style.overflow = ''
     }
   }, []) // eslint-disable-line
 
-  const close = useCallback(async () => {
+  useEffect(() => {
+    onCovered(id, veil.get() > 0.99)
+    return veil.on('change', (v) => onCovered(id, v > 0.99))
+  }, [id, veil, onCovered])
+
+  const close = useCallback(async (opts) => {
     if (closing.current) return
     closing.current = true
+    // a back swipe: the landing page is already on screen, so just be gone
+    if (opts?.instant) return flushSync(() => onClosed(id))
+    // Close, Escape and clicking away give back the history entry that opening added
+    if (history.state?.piece === piece.code) history.back()
     // let clicks and hovers through to the rail while the piece flies home
     dialog.current.style.pointerEvents = 'none'
-    onClosing()
+    // if they scrolled down to the close-up, bring the piece back into view before it leaves
+    const el = dialog.current
+    if (!reduced && el.scrollTop > 0) {
+      await animate(el.scrollTop, 0, { duration: 0.3, ease: [0.45, 0, 0.25, 1], onUpdate: (v) => (el.scrollTop = v) })
+      if (!alive.current) return
+    }
+    // a piece showing its back comes round to the front first, then closes like any other
+    if (!reduced && turn.get() !== 0) {
+      setShowBack(false)
+      await animate(turn, 0, UNFLIP)
+      if (!alive.current) return
+    }
+    onClosing(id)
     animate(info, 0, { duration: 0.15 })
     animate(veil, 0, { duration: 0.32, delay: reduced ? 0 : 0.08 })
     const f = reduced ? null : fromRail(true)
     if (f) {
-      // turn the short way back to the front before hanging it up again
-      animate(turn, 0, HOME)
       await Promise.all([
-        // turns side-on while it flies home; a piece showing its back comes round first
-        f.side && animate(pose, 0, { ...POSE, delay: Math.abs(turn.get()) > 60 ? 0.26 : 0.1 }),
+        // turns side-on while it flies home
+        f.side && animate(pose, 0, { ...POSE, delay: 0.1 }),
+        f.rail && animate(rod, 1, { ...POSE, delay: 0.1 }),
         animate(x, f.x, HOME),
         animate(y, f.y, HOME),
         animate(scale, f.scale, HOME),
@@ -135,8 +188,14 @@ export function Detail({ piece, geometry, onClosing, onClosed }) {
       await animate(art, 0, { duration: 0.22 })
     }
     // a piece opened in the meantime has replaced this view
-    if (alive.current) onClosed()
-  }, [reduced, fromRail, onClosing, onClosed, info, veil, art, x, y, scale, rotate, turn])
+    if (alive.current) onClosed(id)
+  }, [id, piece.code, reduced, fromRail, onClosing, onClosed, info, veil, art, x, y, scale, rotate, turn])
+
+  useEffect(() => {
+    const map = closers.current
+    map.set(id, close)
+    return () => map.delete(id)
+  }, [id, closers, close])
 
   useEffect(() => {
     const onKey = (e) => {
@@ -158,6 +217,7 @@ export function Detail({ piece, geometry, onClosing, onClosed }) {
   }, [close])
 
   const flip = () => {
+    if (closing.current) return
     const next = !showBack
     setShowBack(next)
     if (reduced) {
@@ -176,25 +236,36 @@ export function Detail({ piece, geometry, onClosing, onClosed }) {
   }, [copied])
 
   const face = { backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' }
-  const pill =
-    'inline-flex h-12 items-center justify-center rounded-full px-6 text-[15px] font-medium transition-transform duration-200 active:scale-[0.97] outline-none focus-visible:ring-2 focus-visible:ring-red focus-visible:ring-offset-2 focus-visible:ring-offset-paper'
+  const btn =
+    'inline-flex h-12 items-center justify-center gap-2 px-6 text-[13px] font-semibold uppercase tracking-[0.08em] transition-transform duration-200 active:scale-[0.98] outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-paper'
+  const label = 'type-label text-muted'
+  const rows = [
+    ['Size', piece.size],
+    ['Fits', piece.fits],
+    ['Fabric', piece.fabric],
+    ['Condition', piece.condition],
+    ['Shipping', 'Free, pan-India'],
+  ].filter(([, v]) => v)
 
   return (
     <div
       ref={dialog}
-      role="dialog"
-      aria-modal="true"
+      role={isClosing ? undefined : 'dialog'}
+      aria-modal={isClosing ? undefined : true}
       aria-labelledby="piece-name"
       className="fixed inset-0 z-50 overflow-y-auto overflow-x-hidden overscroll-contain"
     >
       <motion.div aria-hidden="true" className="fixed inset-0 bg-paper" style={{ opacity: veil }} onClick={close} />
+
+      {/* phones: a strip behind Close, so scrolled text never runs under the button */}
+      <motion.div aria-hidden="true" style={{ opacity: info }} className="pointer-events-none fixed inset-x-0 top-0 z-[15] h-[68px] bg-paper md:hidden [@media(max-height:500px)]:!block [@media(max-height:500px)]:!h-[60px]" />
 
       <motion.button
         ref={closeBtn}
         type="button"
         onClick={close}
         style={{ opacity: info }}
-        className={`${pill} fixed right-4 top-4 z-10 !h-11 border border-line bg-white !px-5 !text-sm md:right-8 md:top-6`}
+        className={`${btn} fixed right-5 top-4 z-20 !h-11 border border-ink bg-white !px-4 !text-xs md:right-10 md:top-5 [@media(max-height:640px)]:!top-2.5`}
       >
         Close
       </motion.button>
@@ -202,37 +273,41 @@ export function Detail({ piece, geometry, onClosing, onClosed }) {
       {/* the layout covers the veil, so clicks on its empty space close the view */}
       <div
         onClick={(e) => e.target === e.currentTarget && close()}
-        className="relative mx-auto grid min-h-full max-w-6xl items-center gap-x-16 gap-y-4 px-6 py-14 md:grid-cols-[1.15fr_1fr] md:py-10">
-        <div className="flex flex-col items-center">
-          <div ref={slot} className="relative mt-3 w-[min(82vw,44svh)] md:w-[min(44vw,70svh,540px)]" style={{ aspectRatio: ASPECT }}>
+        className="relative mx-auto grid min-h-full max-w-6xl content-start items-start gap-x-12 gap-y-6 px-5 pb-16 pt-20 md:grid-cols-[1.1fr_1fr] md:grid-rows-[auto_1fr] md:px-10 lg:gap-x-16">
+        <div className="relative z-10 flex flex-col items-center gap-4 md:col-start-1">
+          <div ref={slot} className="relative w-full max-w-[min(100%,58svh)] [@media(max-height:500px)]:!max-w-[50svh]" style={{ aspectRatio: ASPECT }}>
           <motion.div
             className="absolute inset-0"
             style={{ x, y, scale, rotate, opacity: art, originX: 0.5, originY: 0 }}
           >
+              {/* outside the turning layers, like on the rail */}
+              <Hook rod={rod} />
+              <div className="absolute inset-0" style={SHADOW}>
               {piece.side && !reduced && (
                 <motion.div aria-hidden="true" className="absolute inset-0" style={{ rotateY: sideTurn, opacity: sideShow, transformPerspective: 1400 }}>
-                  <Garment eager src={piece.side} />
+                  <Garment eager hook={false} src={piece.side} />
                 </motion.div>
               )}
               {reduced ? (
                 <>
                   <motion.div className="absolute inset-0" style={{ opacity: frontFade }}>
-                    <Garment eager src={piece.front} alt={showBack ? '' : `${piece.name}, front`} />
+                    <Garment eager hook={false} src={piece.front} alt={showBack ? '' : `${piece.name}, front`} />
                   </motion.div>
                   {piece.back && (
                     <motion.div className="absolute inset-0" style={{ opacity: backFade }}>
-                      <Garment eager src={piece.back} alt={showBack ? `${piece.name}, back` : ''} />
+                      <Garment eager hook={false} src={piece.back} alt={showBack ? `${piece.name}, back` : ''} />
                     </motion.div>
                   )}
                 </>
               ) : (
                 <motion.div className="absolute inset-0" style={{ rotateY: frontTurn, opacity: frontShow, transformPerspective: 1400 }}>
                   <motion.div className="absolute inset-0" style={{ ...face, rotateY: turn, transformPerspective: 1400 }}>
-                    <Garment eager src={piece.front} alt={showBack ? '' : `${piece.name}, front`} />
+                    <Garment eager hook={false} src={piece.front} alt={showBack ? '' : `${piece.name}, front`} />
                   </motion.div>
                   {piece.back && <BackFace turn={turn} face={face} piece={piece} showBack={showBack} />}
                 </motion.div>
               )}
+              </div>
           </motion.div>
           </div>
 
@@ -241,7 +316,7 @@ export function Detail({ piece, geometry, onClosing, onClosed }) {
               type="button"
               onClick={flip}
               style={{ opacity: info }}
-              className={`${pill} !h-11 gap-2 border border-line bg-white !text-sm`}
+              className={`${btn} !h-11 border border-ink bg-white !px-4 !text-[11px]`}
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.500 6.2L3 16M3 21v-5h5" />
@@ -251,33 +326,38 @@ export function Detail({ piece, geometry, onClosing, onClosed }) {
           )}
         </div>
 
-        <motion.div style={{ opacity: info }} className="mx-auto w-full max-w-md md:mx-0">
-          <p className="font-mono text-xs tracking-[0.16em] text-muted">{piece.code} · one of one</p>
-          <h2 id="piece-name" className="mt-2 text-balance text-4xl font-medium leading-[1.02] tracking-tight md:text-5xl">
+        <motion.div style={{ opacity: info }} className="w-full md:col-start-2 md:row-span-2 md:row-start-1">
+          <p className={label}>{piece.code} · one of one</p>
+          <h2 id="piece-name" className="mt-3 text-balance font-display text-5xl font-extrabold uppercase leading-[0.88] md:text-6xl lg:text-7xl">
             {piece.name}
           </h2>
-          <p className="mt-4 text-3xl font-medium text-red">₹{piece.price.toLocaleString('en-IN')}</p>
-          <dl className="mt-6 grid grid-cols-2 border-y border-line">
-            <div className="py-3">
-              <dt className="font-mono text-[11px] uppercase tracking-[0.16em] text-muted">Size</dt>
-              <dd className="mt-1 text-lg">{piece.size}</dd>
-            </div>
-            <div className="border-l border-line py-3 pl-5">
-              <dt className="font-mono text-[11px] uppercase tracking-[0.16em] text-muted">Condition</dt>
-              <dd className="mt-1 text-lg">{piece.condition}</dd>
-            </div>
+          <p className="mt-4 font-display text-4xl font-bold">₹{piece.price.toLocaleString('en-IN')}</p>
+          {piece.about && <p className="mt-4 max-w-md text-lg leading-snug text-muted">{piece.about}</p>}
+          <dl className="mt-6 grid gap-2.5">
+            {rows.map(([k, v]) => (
+              <div key={k} className="grid grid-cols-[7rem_1fr] items-baseline">
+                <dt className={label}>{k}</dt>
+                <dd className="text-sm">{v}</dd>
+              </div>
+            ))}
           </dl>
-          <div className="mt-6 flex flex-wrap gap-3">
+          {piece.flaws && (
+            <div className="mt-6 max-w-md">
+              <p className={label}>Flaws, honestly</p>
+              <p className="mt-2 text-sm">{piece.flaws}</p>
+            </div>
+          )}
+          <div className="mt-6 grid gap-2">
             <a
               href="https://ig.me/m/noname.thrift04"
               target="_blank"
               rel="noopener noreferrer"
-              className={`${pill} grow bg-ink text-white`}
+              className={`${btn} bg-red text-ink`}
             >
-              DM to order
+              DM to order <span aria-hidden="true">→</span>
             </a>
-            <button type="button" onClick={onCopy} className={`${pill} min-w-36 border border-ink/20 bg-white`}>
-              {copied === 'ok' ? 'Code copied' : copied === 'fail' ? piece.code : 'Copy code'}
+            <button type="button" onClick={onCopy} className={`${btn} border border-ink`}>
+              {copied === 'ok' ? 'Code copied' : copied === 'fail' ? piece.code : `Copy code · ${piece.code}`}
             </button>
           </div>
           <p className="mt-4 text-sm text-muted" aria-live="polite">
@@ -285,10 +365,14 @@ export function Detail({ piece, geometry, onClosing, onClosed }) {
               ? `Now paste ${piece.code} into the DM so we know which one you want.`
               : 'Copy the code, open the DM, paste it in. That is the whole checkout.'}
           </p>
-          <p className="mt-5 flex items-center gap-2 text-sm">
-            <span className="h-1.5 w-1.5 rounded-full bg-red" /> Free pan-India shipping
-          </p>
         </motion.div>
+
+        {piece.closeup && (
+          <motion.figure style={{ opacity: info }} className="relative aspect-square w-full overflow-hidden bg-ink md:col-start-1 md:row-start-2">
+            <img src={piece.closeup} alt={`${piece.name}, close-up of the fabric`} draggable={false} className="h-full w-full object-cover" />
+            <figcaption className="absolute bottom-4 left-4 type-label text-white">Up close</figcaption>
+          </motion.figure>
+        )}
       </div>
     </div>
   )
@@ -299,7 +383,7 @@ function BackFace({ turn, face, piece, showBack }) {
   useEffect(() => turn.on('change', (v) => rotateY.set(v - 180)), [turn, rotateY])
   return (
     <motion.div className="absolute inset-0" style={{ ...face, rotateY, transformPerspective: 1400 }}>
-      <Garment eager src={piece.back} alt={showBack ? `${piece.name}, back` : ''} />
+      <Garment eager hook={false} src={piece.back} alt={showBack ? `${piece.name}, back` : ''} />
     </motion.div>
   )
 }

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
+import { motion, useMotionValue, useTransform } from 'motion/react'
 
 // Every cutout is exported on the same 900x1000 canvas, collar at the same spot,
 // so one hook fits all of them and front/back line up when a piece turns round.
@@ -12,8 +13,11 @@ const loaded = new Set()
 
 // Thin steel wire. On the rail (`onRod`) the loop's free end dives behind the rod.
 const LOOP = 'M450 112 V76 C450 60 476 54 476 24 C476 6 464 -6 450 -6'
-export function Hook({ onRod = false, show = true }) {
-  const d = LOOP + (onRod ? ' C437 -6 427 -1 424 7' : ' C436 -6 424 6 424 24')
+const curl = (t) => LOOP + ` C${436 + t} -6 ${424 + 3 * t} ${6 - 7 * t} 424 ${24 - 17 * t}`
+// `rod` (a motion value, 0..1) morphs between the free hook and the one on the rail
+export function Hook({ onRod = false, rod, show = true }) {
+  const still = useMotionValue(onRod ? 1 : 0)
+  const d = useTransform(rod ?? still, curl)
   return (
     <svg
       viewBox="0 0 900 1000"
@@ -22,8 +26,8 @@ export function Hook({ onRod = false, show = true }) {
       fill="none"
       strokeLinecap="round"
     >
-      <path d={d} stroke="#8b8884" strokeWidth="5" />
-      <path d={d} stroke="#d9d6d1" strokeWidth="1.6" transform="translate(-.7 -.7)" />
+      <motion.path d={d} stroke="#888888" strokeWidth="5" />
+      <motion.path d={d} stroke="#d6d6d6" strokeWidth="1.6" transform="translate(-.7 -.7)" />
     </svg>
   )
 }

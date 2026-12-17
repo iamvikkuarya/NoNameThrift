@@ -21,7 +21,7 @@ const SWING = { type: 'spring', stiffness: 150, damping: 12, mass: 0.9 }
 const SHIFT = { type: 'spring', stiffness: 210, damping: 24 }
 // side <-> front, turning on the hook, with a slight overshoot
 const TURN = { type: 'spring', stiffness: 130, damping: 15, mass: 0.9 }
-const SHADOW = { filter: 'drop-shadow(0 3px 6px rgb(20 18 17 / .16))' }
+const SHADOW = { filter: 'drop-shadow(0 3px 6px rgb(10 10 10 / .16))' }
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
 
@@ -35,7 +35,7 @@ function measure(n) {
   if (phone) {
     w = Math.round(Math.min(vw * 0.72, 290))
     pitch = Math.round(w * 0.42)
-    sag = Math.round(Math.min(23, vw * 0.055))
+    sag = Math.round(Math.min(30, vw * 0.075))
     pad = (vw - pitch) / 2 // so scrollLeft = i * pitch puts piece i in the middle
     overflow = true
   } else {
@@ -59,7 +59,8 @@ function measure(n) {
     h,
     pitch,
     sag,
-    end: phone ? 8 : 24,
+    // phones: the brackets sit off-screen, so a hanger never slides past one in view
+    end: phone ? -Math.round(w * 0.75) : 24,
     rod: clamp(w * 0.032, 4.5, 7.5),
     pad,
     phone,
@@ -189,7 +190,7 @@ function Piece({ piece, index, count, active, hidden, size, scrollX, sway, sim, 
 
   return (
     <li
-      className="pointer-events-none relative shrink-0 snap-center"
+      className={`pointer-events-none relative shrink-0 ${size.phone ? '' : 'snap-center'}`}
       style={{ width: pitch, zIndex: facing ? 9999 : depth }}
     >
       <motion.div
@@ -256,15 +257,15 @@ function Rod({ size }) {
     >
       <defs>
         <radialGradient id="rod-flange" cx=".4" cy=".3" r=".8">
-          <stop offset="0" stopColor="#32302e" />
-          <stop offset=".6" stopColor="#201f1d" />
-          <stop offset="1" stopColor="#141312" />
+          <stop offset="0" stopColor="#303030" />
+          <stop offset=".6" stopColor="#1f1f1f" />
+          <stop offset="1" stopColor="#131313" />
         </radialGradient>
         <linearGradient id="rod-socket" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stopColor="#252422" />
-          <stop offset=".25" stopColor="#3b3937" />
-          <stop offset=".55" stopColor="#201f1d" />
-          <stop offset="1" stopColor="#121110" />
+          <stop offset="0" stopColor="#242424" />
+          <stop offset=".25" stopColor="#393939" />
+          <stop offset=".55" stopColor="#1f1f1f" />
+          <stop offset="1" stopColor="#111111" />
         </linearGradient>
       </defs>
       {[
@@ -273,8 +274,8 @@ function Rod({ size }) {
         [7, 0.022, 7],
         [12, 0.014, 8],
       ].map(([spread, alpha, drop]) => (
-        <g key={spread} fill={`rgb(35 30 25 / ${alpha})`}>
-          <path d={d} fill="none" stroke={`rgb(35 30 25 / ${alpha})`} strokeWidth={rod + spread} transform={`translate(0 ${drop})`} />
+        <g key={spread} fill={`rgb(10 10 10 / ${alpha})`}>
+          <path d={d} fill="none" stroke={`rgb(10 10 10 / ${alpha})`} strokeWidth={rod + spread} transform={`translate(0 ${drop})`} />
           {[end, vw - end].map((cx) => (
             <ellipse key={cx} cx={cx} cy={top + drop * 0.7} rx={rx + spread / 2} ry={ry + spread / 2} />
           ))}
@@ -284,10 +285,10 @@ function Rod({ size }) {
         <ellipse key={cx} cx={cx} cy={top} rx={rx} ry={ry} fill="url(#rod-flange)" />
       ))}
       {/* one path stroked in layers, so the shading follows the curve */}
-      <path d={d} stroke="#1c1b1a" strokeWidth={rod} />
-      <path d={d} stroke="#242321" strokeWidth={rod * 0.66} transform={`translate(0 ${-rod * 0.1})`} />
-      <path d={d} stroke="#2e2d2b" strokeWidth={rod * 0.36} transform={`translate(0 ${-rod * 0.2})`} />
-      <path d={d} stroke="rgb(255 250 242 / .13)" strokeWidth={Math.max(0.8, rod * 0.14)} transform={`translate(0 ${-rod * 0.24})`} />
+      <path d={d} stroke="#1b1b1b" strokeWidth={rod} />
+      <path d={d} stroke="#232323" strokeWidth={rod * 0.66} transform={`translate(0 ${-rod * 0.1})`} />
+      <path d={d} stroke="#2d2d2d" strokeWidth={rod * 0.36} transform={`translate(0 ${-rod * 0.2})`} />
+      <path d={d} stroke="rgb(255 255 255 / .13)" strokeWidth={Math.max(0.8, rod * 0.14)} transform={`translate(0 ${-rod * 0.24})`} />
       {[end, vw - end].map((cx, i) => {
         const dir = i ? -1 : 1
         const len = phone ? 6 : rod * 1.25 // socket the tube is seated in
@@ -308,7 +309,23 @@ function Rod({ size }) {
   )
 }
 
-export function Rail({ pieces, openCode, hiddenCode, onOpen, geometry }) {
+// On a phone the clothes must not scroll natively: their height on the curved rod is
+// computed in JS, which runs a frame behind a swipe, and the hooks would bob off the rod.
+// So the list is pinned and moved by the same value as the heights, and the native
+// scroller only provides the momentum and the snap points.
+function Track({ size, n, children }) {
+  if (!size.phone) return children
+  return (
+    <div className="relative" style={{ width: n * size.pitch + 2 * size.pad, overflowX: 'clip' }}>
+      {Array.from({ length: n }, (_, i) => (
+        <span key={i} aria-hidden="true" className="pointer-events-none absolute top-0 h-px snap-center" style={{ left: size.pad + i * size.pitch, width: size.pitch }} />
+      ))}
+      {children}
+    </div>
+  )
+}
+
+export function Rail({ pieces, openCode, hiddenCodes, onOpen, geometry }) {
   const scroller = useRef(null)
   const size = useSizes(pieces.length)
   const reduced = useReducedMotion()
@@ -363,6 +380,7 @@ export function Rail({ pieces, openCode, hiddenCode, onOpen, geometry }) {
   const swayTarget = useTransform(velocity, [-2200, 0, 2200], [-5, 0, 5], { clamp: true })
   const swaySpring = useSpring(swayTarget, { stiffness: 110, damping: 7, mass: 0.8 })
   const still = useMotionValue(0)
+  const track = useTransform(scrollX, (v) => -v)
   const sway = reduced ? still : swaySpring
 
   // On a phone, start in the middle of the rail so there is clothing on both sides.
@@ -406,6 +424,7 @@ export function Rail({ pieces, openCode, hiddenCode, onOpen, geometry }) {
         width: size.w * s,
         height: size.h * s,
         rotate: rest ? 0 : mv.rotate.get(),
+        rail: true,
         side: !!piece.side && (rest || mv.pose.get() < 0.5),
         pose: rest || !piece.side ? null : mv.pose.get(),
         focus: () => {
@@ -610,11 +629,14 @@ export function Rail({ pieces, openCode, hiddenCode, onOpen, geometry }) {
             if (!e.currentTarget.contains(e.relatedTarget)) setHover(null)
           }}
         >
-          <ul
-            className="flex"
+          <Track size={size} n={n} x={track}>
+          <motion.ul
+            className={size.phone ? 'sticky left-0 flex' : 'flex'}
             style={{
+              x: size.phone ? track : 0,
               boxSizing: 'content-box',
-              width: n * size.pitch,
+              // phone: one screen wide, so it has room to stick; the pieces overflow it
+              width: size.phone ? size.vw - 2 * size.pad : n * size.pitch,
               paddingInline: size.pad,
               height: Math.round(size.top + size.sag + size.h * size.forward + 24),
             }}
@@ -626,7 +648,7 @@ export function Rail({ pieces, openCode, hiddenCode, onOpen, geometry }) {
                 index={i}
                 count={n}
                 active={active}
-                hidden={p.code === hiddenCode}
+                hidden={hiddenCodes.includes(p.code)}
                 size={size}
                 scrollX={scrollX}
                 sway={sway}
@@ -637,20 +659,21 @@ export function Rail({ pieces, openCode, hiddenCode, onOpen, geometry }) {
                 onKeyOpen={keyOpen}
               />
             ))}
-          </ul>
+          </motion.ul>
+          </Track>
         </div>
       </div>
 
       <div className="flex min-h-14 flex-col items-center px-6 text-center" aria-live="polite">
         {shown ? (
           <motion.div key={shown.code} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22 }}>
-            <p className="text-lg font-medium tracking-tight">{shown.name}</p>
-            <p className="mt-1 font-mono text-xs text-muted">
-              {shown.code} · <span className="text-red">₹{shown.price.toLocaleString('en-IN')}</span> · size {shown.size}
+            <p className="font-display text-2xl font-extrabold uppercase leading-none">{shown.name}</p>
+            <p className="mt-1.5 type-meta text-muted">
+              {shown.code} · size {shown.size} · <span className="text-ink">₹{shown.price.toLocaleString('en-IN')}</span>
             </p>
           </motion.div>
         ) : (
-          <p className="pt-2 font-mono text-[11px] uppercase tracking-[0.18em] text-muted">
+          <p className="pt-2 type-label text-muted">
             {n} {n === 1 ? 'piece' : 'pieces'} on the rail · {hint}
           </p>
         )}

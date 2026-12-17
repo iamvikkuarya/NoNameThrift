@@ -1,0 +1,76 @@
+const IG = 'https://www.instagram.com/noname.thrift04/'
+const DM = 'https://ig.me/m/noname.thrift04'
+
+const STEPS = ['Find your piece', 'Copy its code', 'DM us the code']
+
+const label = 'type-label text-paper-muted'
+const link =
+  'flex min-h-11 w-fit items-center text-left md:min-h-0 text-[15px] text-paper outline-none transition-colors hover:text-red focus-visible:ring-2 focus-visible:ring-red'
+
+// buttons rather than #anchors: an anchor would add a history entry, and Back belongs to the product page
+function scrollToY(el) {
+  const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+  if (el) el.scrollIntoView({ behavior })
+  else window.scrollTo({ top: 0, behavior })
+}
+
+export function Footer() {
+  return (
+    <footer className="bg-ink px-5 pb-6 pt-16 text-paper md:px-10 md:pt-24">
+      <div className="grid gap-12 md:grid-cols-2 md:gap-x-8 lg:grid-cols-4">
+        <div className="md:col-span-2">
+          <p className={label}>One of one. Once it's gone, it's gone.</p>
+          <h2 className="mt-3 font-display text-5xl font-extrabold uppercase leading-[0.88] md:text-7xl lg:text-6xl xl:text-7xl">
+            Don't miss
+            <span className="block text-red">the next one.</span>
+          </h2>
+          <a
+            href={IG}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-7 inline-flex h-12 items-center gap-2 bg-red px-6 text-[13px] font-semibold uppercase tracking-[0.08em] text-ink outline-none transition-transform duration-200 active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-paper"
+          >
+            Follow on Instagram <span aria-hidden="true">→</span>
+          </a>
+        </div>
+
+        <div>
+          <p className={label}>How to order</p>
+          <ol className="mt-4 grid gap-3">
+            {STEPS.map((s, i) => (
+              <li key={s} className="flex items-baseline gap-4">
+                <span className="font-mono text-xs text-red">0{i + 1}</span>
+                <span className="font-display text-2xl font-bold uppercase leading-none">{s}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+
+        <nav aria-label="Footer">
+          <p className={label}>Go to</p>
+          <div className="mt-2 grid md:mt-4 md:gap-3">
+            <button type="button" className={link} onClick={() => scrollToY()}>The rail</button>
+            <button type="button" className={link} onClick={() => scrollToY(document.getElementById('the-rest'))}>The rest</button>
+            <a className={link} href={DM} target="_blank" rel="noopener noreferrer">DM us</a>
+            <a className={link} href={IG} target="_blank" rel="noopener noreferrer">Instagram</a>
+          </div>
+        </nav>
+      </div>
+
+      {/* SVG text, so the name spans the full width at any screen size */}
+      <svg viewBox="0 0 1000 168" className="mt-16 block w-4/5 md:mt-24 md:w-[calc(50%-1rem)]" role="img" aria-label="No Name Thrift">
+        <text x="0" y="163" textLength="1000" lengthAdjust="spacingAndGlyphs" className="fill-paper font-display" fontSize="215" fontWeight="900">
+          NO NAME <tspan className="fill-red">THRIFT</tspan>
+        </text>
+      </svg>
+
+      <div className={`mt-6 flex flex-col gap-2 md:flex-row md:justify-between ${label}`}>
+        <span>© {new Date().getFullYear()} No Name Thrift</span>
+        <span>Free pan-India shipping</span>
+        <button type="button" className="flex min-h-11 w-fit items-center uppercase outline-none md:min-h-0 hover:text-paper focus-visible:ring-2 focus-visible:ring-red" onClick={() => scrollToY()}>
+          Back to top ↑
+        </button>
+      </div>
+    </footer>
+  )
+}

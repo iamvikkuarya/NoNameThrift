@@ -1,13 +1,37 @@
 @import 'tailwindcss';
 
 @theme {
-  --font-sans: 'Bricolage Grotesque Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
-  --color-paper: #fbfaf8;
-  --color-ink: #191716;
-  --color-muted: #6f6a65;
-  --color-line: #e7e3de;
-  --color-red: #c8202b;
+  --font-display: 'Big Shoulders Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Schibsted Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Fragment Mono', ui-monospace, monospace;
+  --color-white: #ffffff;
+  --color-paper: #f3f3ef;
+  --color-paper-muted: #a3a3a3;
+  --color-ink: #0a0a0a;
+  --color-muted: #5e5e5e;
+  --color-line: color-mix(in srgb, #a3a3a3 35%, transparent);
+  --color-red: #ff1e2d;
+}
+
+/* the detail view locks page scroll; keep the scrollbar's space so nothing shifts */
+html {
+  scrollbar-gutter: stable;
+}
+
+/* the two mono styles: section labels, and code / size / price lines */
+@utility type-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+@utility type-meta {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 body {

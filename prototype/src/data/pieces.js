@@ -4,9 +4,12 @@
 //   hero: true  -> hangs on the rail (aim for 5-10), in the order listed here
 //   sold: true  -> hidden from the rail
 //   side: null  -> no side photo; the piece hangs front-on at rest
+//   closeup: null -> no fabric close-up on the piece page
+//   about, fabric, fits, flaws: rows on the piece page; leave one null to hide it
 const front = 'pieces/jacket-front.webp'
 const back = 'pieces/jacket-back.webp'
 const side = 'pieces/jacket-side.webp'
+const closeup = 'pieces/jacket-closeup.webp'
 
 const piece = (n, name, price, size, condition, extra = {}) => ({
   code: `NN-${String(n).padStart(3, '0')}`,
@@ -17,6 +20,11 @@ const piece = (n, name, price, size, condition, extra = {}) => ({
   front,
   back,
   side,
+  closeup,
+  about: 'Boxy utility jacket with two big flap pockets and a soft lined collar.',
+  fabric: 'Waxed cotton',
+  fits: 'Chest 23 in · length 25 in',
+  flaws: 'Light creasing and some wear on the cuffs. Nothing torn, all buttons there.',
   sold: false,
   hero: false,
   ...extra,
