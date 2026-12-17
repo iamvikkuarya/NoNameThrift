@@ -98,7 +98,7 @@ export default function App() {
             href="https://www.instagram.com/noname.thrift04/"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex h-11 items-center border border-ink bg-white px-4 text-xs font-semibold uppercase tracking-[0.08em] outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2"
+            className="relative inline-flex h-9 items-center border border-ink bg-white px-3 text-[10px] before:absolute before:-inset-1 md:h-11 md:px-4 md:text-xs font-semibold uppercase tracking-[0.08em] outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2"
           >
             Instagram
           </a>
@@ -106,7 +106,7 @@ export default function App() {
 
         <main className="flex flex-1 flex-col justify-center py-5 [@media(max-height:640px)]:!py-2.5">
           <div className="px-5 md:px-10">
-            <h1 className="font-display text-[min(3.25rem,12.5vw)] font-extrabold uppercase leading-[0.86] md:text-7xl [@media(max-height:640px)]:!text-[min(3rem,12.5vw)]">
+            <h1 className="font-display text-[min(2.625rem,11.2vw)] font-extrabold uppercase leading-[0.86] md:text-7xl md:[@media(max-height:640px)]:!text-5xl">
               Limited pieces.
               <span className="block text-red">No repeats.</span>
             </h1>

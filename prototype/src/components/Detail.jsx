@@ -265,7 +265,7 @@ export function Detail({ id, piece, from, instant, closing: isClosing, flights, 
         type="button"
         onClick={close}
         style={{ opacity: info }}
-        className={`${btn} fixed right-5 top-4 z-20 !h-11 border border-ink bg-white !px-4 !text-xs md:right-10 md:top-5 [@media(max-height:640px)]:!top-2.5`}
+        className={`${btn} fixed right-5 top-4 z-20 !h-9 border border-ink bg-white !px-3 !text-[10px] before:absolute before:-inset-1 md:!h-11 md:!px-4 md:!text-xs md:right-10 md:top-5 [@media(max-height:640px)]:!top-2.5`}
       >
         Close
       </motion.button>
