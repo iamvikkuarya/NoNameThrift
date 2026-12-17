@@ -39,6 +39,15 @@ function Offline() {
 // the request starts right away, but the headline and the rod don't wait for it
 const request = loadStock()
 
+// Text drawn before its font arrives shows in a system font and then jumps. Wait for the
+// fonts (they are preloaded), but never more than a couple of seconds. ₹ is in its own file.
+const fonts = Promise.race([
+  Promise.allSettled(
+    ['800 1em "Big Shoulders Variable"', '400 1em "Schibsted Grotesk Variable"', '400 1em "Fragment Mono"'].map((f) => document.fonts.load(f, 'A₹')),
+  ),
+  new Promise((ok) => setTimeout(ok, 2500)),
+])
+
 function Root() {
   const [stock, setStock] = useState() // undefined: still loading, null: failed
   useEffect(() => {
@@ -47,8 +56,10 @@ function Root() {
   return stock === null ? <Offline /> : <App stock={stock} />
 }
 
-createRoot(document.getElementById('root')).render(
-  <StrictMode>
-    <Root />
-  </StrictMode>,
+fonts.then(() =>
+  createRoot(document.getElementById('root')).render(
+    <StrictMode>
+      <Root />
+    </StrictMode>,
+  ),
 )
