@@ -18,7 +18,7 @@ export default defineConfig({
   cacheDir: process.argv.includes('--host') ? 'node_modules/.vite-wifi' : 'node_modules/.vite',
   plugins: [react(), tailwindcss(), preloadFonts, cloudflare({ inspectorPort: false })],
   // the dev server is sometimes opened to the Wi-Fi: never hand out raw photos or the admin key as files
-  server: { fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.wrangler/**', '.dev.vars', '.dev.vars.*'] } },
+  server: { fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.wrangler/**', '.dev.vars', '.dev.vars.*', '**/photos-original/**', '**/logo/**', '**/.playwright-mcp/**'] } },
   environments: {
     client: { build: { rollupOptions: { input: { main: 'index.html', admin: 'admin.html' } } } },
   },
