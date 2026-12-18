@@ -1,7 +1,7 @@
 const IG = 'https://www.instagram.com/noname.thrift04/'
 const DM = 'https://ig.me/m/noname.thrift04'
 
-const STEPS = ['Find your piece', 'Copy its code', 'DM us the code']
+const STEPS = ['Find your piece', 'Tap DM to order', 'Send the message']
 
 const label = 'type-label text-paper-muted'
 const link =

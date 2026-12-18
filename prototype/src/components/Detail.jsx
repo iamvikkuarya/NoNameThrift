@@ -226,14 +226,12 @@ export function Detail({ id, piece, from, instant, closing: isClosing, flights, 
     } else animate(turn, next ? 180 : 0, TURN)
   }
 
-  const onCopy = async () => {
-    setCopied((await copy(piece.code)) ? 'ok' : 'fail')
+  const message = `Hi! I'm interested in ${piece.code} (${piece.name}). Is it still available?`
+  // Instagram on iPhone ignores the text in the link, so the message goes on the clipboard too.
+  // Copying has to start inside the tap itself; the link then opens as usual.
+  const onOrder = async () => {
+    setCopied((await copy(message)) ? 'ok' : 'fail')
   }
-  useEffect(() => {
-    if (!copied) return
-    const t = setTimeout(() => setCopied(null), 2200)
-    return () => clearTimeout(t)
-  }, [copied])
 
   const face = { backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' }
   const btn =
@@ -359,23 +357,23 @@ export function Detail({ id, piece, from, instant, closing: isClosing, flights, 
             </div>
           ) : (
           <>
-          <div className="mt-6 grid gap-2">
+          <div className="mt-6 grid">
             <a
-              href="https://ig.me/m/noname.thrift04"
+              href={`https://ig.me/m/noname.thrift04?text=${encodeURIComponent(message)}`}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={onOrder}
               className={`${btn} bg-red text-ink`}
             >
               DM to order <span aria-hidden="true">→</span>
             </a>
-            <button type="button" onClick={onCopy} className={`${btn} border border-ink`}>
-              {copied === 'ok' ? 'Code copied' : copied === 'fail' ? piece.code : `Copy code · ${piece.code}`}
-            </button>
           </div>
           <p className="mt-4 text-sm text-muted" aria-live="polite">
             {copied === 'ok'
-              ? `Now paste ${piece.code} into the DM so we know which one you want.`
-              : 'Copy the code, open the DM, paste it in. That is the whole checkout.'}
+              ? 'Message copied. In the chat, paste it and hit send.'
+              : copied === 'fail'
+                ? `Tell us ${piece.code} in the chat so we know which one you want.`
+                : 'We copy the message for you. In the chat, paste it and hit send.'}
           </p>
           </>
           )}
