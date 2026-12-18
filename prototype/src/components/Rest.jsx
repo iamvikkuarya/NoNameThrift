@@ -4,7 +4,7 @@ import { Garment } from './Garment.jsx'
 const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL']
 const TILTS = [-3.8, 2.8, -2.2, 4, 2.4, -3.2, 3.4, -2.6]
 // tied to the piece, not its place in the grid, so filtering doesn't re-tilt anything
-const tiltFor = (code) => TILTS[(Number(code.replace(/\D/g, '')) * 3) % TILTS.length]
+export const tiltFor = (code) => TILTS[(Number(code.replace(/\D/g, '')) * 3) % TILTS.length]
 
 // Everything for sale that isn't on the rail: a grid, with the pieces sitting a bit crooked.
 export function Rest({ pieces, hiddenCodes, onOpen, geometry }) {
@@ -54,7 +54,7 @@ export function Rest({ pieces, hiddenCodes, onOpen, geometry }) {
                 type="button"
                 aria-pressed={filter === s}
                 onClick={() => setFilter(s)}
-                className="h-11 min-w-11 border border-ink bg-white px-4 text-xs font-semibold uppercase tracking-[0.08em] outline-none transition-colors hover:bg-paper focus-visible:ring-2 focus-visible:ring-red aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-white"
+                className="h-11 min-w-11 border border-ink bg-white px-4 text-xs font-semibold uppercase tracking-[0.08em] outline-none transition-colors hover:bg-paper focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-white"
               >
                 {s ?? 'All'}
               </button>
@@ -75,7 +75,7 @@ export function Rest({ pieces, hiddenCodes, onOpen, geometry }) {
                   openedByKey.current = e.detail === 0
                   onOpen(p)
                 }}
-                className="group block w-full cursor-pointer text-left outline-none focus-visible:ring-2 focus-visible:ring-red focus-visible:ring-offset-4 focus-visible:ring-offset-paper"
+                className="group block w-full cursor-pointer text-left outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-4 focus-visible:ring-offset-paper"
               >
                 <span data-box className="relative block aspect-[9/10]">
                   {p.sold && <span className="absolute right-0 top-1 z-10 bg-red px-2 py-1 type-label text-ink">Sold</span>}

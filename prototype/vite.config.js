@@ -13,7 +13,7 @@ const preloadFonts = {
 }
 
 export default defineConfig({
-  base: './',
+  base: '/',
   // the Wi-Fi server runs next to the normal one; sharing a cache makes one of them serve a blank page
   cacheDir: process.argv.includes('--host') ? 'node_modules/.vite-wifi' : 'node_modules/.vite',
   plugins: [react(), tailwindcss(), preloadFonts, cloudflare({ inspectorPort: false })],

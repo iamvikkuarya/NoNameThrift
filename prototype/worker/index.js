@@ -1,10 +1,13 @@
 // API for the shop and for /admin.html. Jacket details live in D1, photos in R2:
 // PHOTOS is what customers see, PRIVATE holds raw uploads and unfinished cutouts.
 import { accessAllows } from './access.js'
+import { BAD_PRICE, readPrice } from './price.js'
 
 const SLOTS = ['front', 'back', 'side', 'closeup']
 const TEXT = ['name', 'size', 'condition', 'about', 'fabric', 'chest', 'length', 'fit', 'flaws']
 const RAIL_MAX = 8
+// anything new to The Rest goes to the front of it
+const FIRST_IN_REST = 'rest_position = (SELECT COALESCE(MIN(rest_position), 1) - 1 FROM pieces)'
 
 const NO_STORAGE = "Photo storage isn't switched on yet."
 const json = (data, status = 200) => Response.json(data, { status, headers: { 'cache-control': 'no-store' } })
@@ -25,8 +28,16 @@ function init(db) {
     ])
     // where the jacket is meant to go: 1 = rail (needs a side photo), 0 = the rest
     const cols = await db.prepare('PRAGMA table_info(pieces)').all()
-    if (!cols.results.some((c) => c.name === 'for_rail')) await db.prepare('ALTER TABLE pieces ADD COLUMN for_rail INTEGER NOT NULL DEFAULT 0').run()
-
+    const add = async (name, type) => {
+      if (cols.results.some((c) => c.name === name)) return
+      // right after a deploy, another copy of the server may add it first
+      await db.prepare(`ALTER TABLE pieces ADD COLUMN ${name} ${type}`).run().catch((e) => {
+        if (!/duplicate column/i.test(e.message)) throw e
+      })
+    }
+    await add('for_rail', 'INTEGER NOT NULL DEFAULT 0')
+    // place in The Rest, lowest first
+    await add('rest_position', 'INTEGER')
   })().catch((e) => {
     ready = null
     throw e
@@ -35,6 +46,9 @@ function init(db) {
 }
 
 const shape = (r) => ({ ...r, num: undefined, code: codeFor(r.num) })
+// the sample jackets' photos were redone under the same names, and browsers keep them for a week
+const fresh = (p) => (p?.startsWith('pieces/') ? `${p}?v=2` : p)
+
 const forShop = (r) => ({
   code: codeFor(r.num),
   name: r.name || 'Untitled',
@@ -45,7 +59,7 @@ const forShop = (r) => ({
   fabric: r.fabric || null,
   fits: [r.chest && `Chest ${r.chest} in`, r.length && `length ${r.length} in`, r.fit].filter(Boolean).join(' · ') || null,
   flaws: r.flaws || null,
-  front: r.front, back: r.back, side: r.side, closeup: r.closeup,
+  front: fresh(r.front), back: fresh(r.back), side: r.side, closeup: r.closeup,
   hero: r.rail_position != null,
   sold: r.status === 'sold',
 })
@@ -66,21 +80,24 @@ async function webp(env, body) {
 }
 
 async function setRail(db, row, on, replace) {
-  if (!on) return db.prepare('UPDATE pieces SET rail_position = NULL, for_rail = 0 WHERE num = ?').bind(row.num).run()
+  if (!on) return db.prepare(`UPDATE pieces SET rail_position = NULL, for_rail = 0${row.rail_position != null ? `, ${FIRST_IN_REST}` : ''} WHERE num = ?`).bind(row.num).run()
   if (row.rail_position != null) return
   if (!row.side) throw new UserError('Add a side photo first. Jackets on the rail hang side-on.')
-  const { results } = await db.prepare("SELECT num, rail_position FROM pieces WHERE status IN ('live', 'sold') AND rail_position IS NOT NULL").all()
+  // the check and the change are one statement each, so two admins can't both get the last spot
   if (replace) {
-    const out = results.find((r) => codeFor(r.num) === replace)
-    if (!out) throw new UserError('That jacket is no longer on the rail.')
-    return db.batch([
-      db.prepare('UPDATE pieces SET rail_position = NULL WHERE num = ?').bind(out.num),
-      db.prepare('UPDATE pieces SET rail_position = ? WHERE num = ?').bind(out.rail_position, row.num),
+    const out = await db.prepare("SELECT num, rail_position FROM pieces WHERE num = ? AND status IN ('live', 'sold') AND rail_position IS NOT NULL").bind(Number(String(replace).slice(3))).first()
+    const gone = () => new UserError('That jacket is no longer on the rail.')
+    if (!out) throw gone()
+    const [took] = await db.batch([
+      db.prepare('UPDATE pieces SET rail_position = ? WHERE num = ? AND EXISTS (SELECT 1 FROM pieces WHERE num = ? AND rail_position = ?)').bind(out.rail_position, row.num, out.num, out.rail_position),
+      db.prepare(`UPDATE pieces SET rail_position = NULL, ${FIRST_IN_REST} WHERE num = ? AND EXISTS (SELECT 1 FROM pieces WHERE num = ? AND rail_position = ?)`).bind(out.num, row.num, out.rail_position),
     ])
+    if (!took.meta.changes) throw gone()
+    return
   }
-  if (results.length >= RAIL_MAX) throw new UserError(`The rail is full (${RAIL_MAX}). Pick a jacket to replace.`)
-  const next = Math.max(-1, ...results.map((r) => r.rail_position)) + 1
-  return db.prepare('UPDATE pieces SET rail_position = ? WHERE num = ?').bind(next, row.num).run()
+  const took = await db.prepare(`UPDATE pieces SET rail_position = (SELECT COALESCE(MAX(rail_position), -1) + 1 FROM pieces)
+    WHERE num = ? AND (SELECT COUNT(*) FROM pieces WHERE rail_position IS NOT NULL) < ${RAIL_MAX}`).bind(row.num).run()
+  if (!took.meta.changes) throw new UserError(`The rail is full (${RAIL_MAX}). Pick a jacket to replace.`)
 }
 
 class UserError extends Error {}
@@ -107,6 +124,16 @@ async function admin(request, env, path) {
     const row = await db.prepare("INSERT INTO pieces (status) VALUES ('draft') RETURNING *").first()
     return json(shape(row))
   }
+  if (path === 'order' && method === 'POST') {
+    const { section, codes } = await request.json()
+    const column = { rail: 'rail_position', rest: 'rest_position' }[section]
+    if (!column || !Array.isArray(codes)) return fail(400, 'Unknown order.')
+    const { results } = await db.prepare(`SELECT num FROM pieces WHERE status IN ('live', 'sold') AND rail_position IS ${section === 'rail' ? 'NOT NULL' : 'NULL'}`).all()
+    const now = new Set(results.map((r) => codeFor(r.num)))
+    if (codes.length !== now.size || new Set(codes).size !== codes.length || !codes.every((c) => now.has(c))) return fail(409, 'The list has changed. Reload and try again.')
+    if (codes.length) await db.batch(codes.map((c, i) => db.prepare(`UPDATE pieces SET ${column} = ? WHERE num = ?`).bind(i, Number(c.slice(3)))))
+    return json({ ok: true })
+  }
   const m = path.match(/^pieces\/NN-(\d+)(?:\/(.+))?$/)
   if (!m) return fail(404, 'Not found')
   const num = Number(m[1])
@@ -120,8 +147,10 @@ async function admin(request, env, path) {
     const set = {}
     for (const k of TEXT) if (k in body) set[k] = String(body[k] ?? '').slice(0, 2000)
     if ('for_rail' in body) set.for_rail = body.for_rail ? 1 : 0
-    // first number in the field, so "Rs. 1,699" and "₹1699/-" both read as 1699
-    if ('price' in body) set.price = Math.round(Number(String(body.price ?? '').replace(/,/g, '').match(/\d+(\.\d+)?/)?.[0] || 0)) || null
+    if ('price' in body) {
+      set.price = readPrice(body.price)
+      if (set.price === undefined) return fail(400, BAD_PRICE)
+    }
     if (row.status !== 'draft' && !(keys => keys.length === 1 && keys[0] === 'for_rail')(Object.keys(set))) {
       // it is on the site: it can't lose the things a customer needs
       const gaps = missing({ ...row, ...set }).filter((g) => !g.includes('photo'))
@@ -157,7 +186,8 @@ async function admin(request, env, path) {
     } else {
       if (rail && status !== 'live' && row.status !== 'live') return fail(400, 'Only a live jacket can go on the rail.')
       if (rail !== undefined) await setRail(db, row, rail, replace)
-      if (status === 'live') await db.prepare("UPDATE pieces SET status = 'live' WHERE num = ?").bind(num).run()
+      const arriving = row.status === 'draft' || row.status === 'removed'
+      if (status === 'live') await db.prepare(`UPDATE pieces SET status = 'live'${arriving ? `, ${FIRST_IN_REST}` : ''} WHERE num = ?`).bind(num).run()
     }
     return json(shape(await get(db, num)))
   }
@@ -218,7 +248,13 @@ export default {
     const url = new URL(request.url)
     if (url.pathname.startsWith('/media/')) {
       if (!env.PHOTOS) return new Response(NO_STORAGE, { status: 503 })
-      const obj = await env.PHOTOS.get(decodeURIComponent(url.pathname.slice(7)))
+      let name
+      try {
+        name = decodeURIComponent(url.pathname.slice(7))
+      } catch {
+        return new Response('Not found', { status: 404 })
+      }
+      const obj = await env.PHOTOS.get(name)
       if (!obj) return new Response('Not found', { status: 404 })
       return new Response(obj.body, { headers: { 'content-type': 'image/webp', 'cache-control': 'public, max-age=31536000, immutable' } })
     }
@@ -228,11 +264,14 @@ export default {
         let preview = -1
         const want = url.searchParams.get('preview')?.match(/^NN-(\d+)$/)
         if (want && (await authed(request, env))) preview = Number(want[1])
-        const { results } = await env.DB.prepare("SELECT * FROM pieces WHERE (status IN ('live', 'sold') OR num = ?) AND front IS NOT NULL ORDER BY rail_position IS NULL, rail_position, num").bind(preview).all()
+        const { results } = await env.DB.prepare("SELECT * FROM pieces WHERE (status IN ('live', 'sold') OR num = ?) AND front IS NOT NULL ORDER BY rail_position IS NULL, rail_position, rest_position IS NULL, rest_position, num").bind(preview).all()
         return json(results.map(forShop))
       }
       if (url.pathname.startsWith('/api/admin/')) {
         if (!(await authed(request, env))) return fail(401, 'Wrong admin key.')
+        // the login cookie goes along with requests other sites make, so changes must come from ours
+        const origin = request.headers.get('origin')
+        if (request.method !== 'GET' && origin && origin !== url.origin) return fail(403, 'That request came from another site.')
         return await admin(request, env, url.pathname.slice(11))
       }
       return fail(404, 'Not found')

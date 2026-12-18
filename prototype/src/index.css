@@ -51,3 +51,8 @@ body {
     scroll-snap-type: x mandatory;
   }
 }
+
+/* its own paper, because the body turns ink while the footer is in view */
+#root {
+  background-color: var(--color-paper);
+}

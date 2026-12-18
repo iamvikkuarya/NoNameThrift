@@ -63,6 +63,21 @@ export function Cutout({ piece }) {
     }
   }, [piece.code, slot])
 
+  // The phone's own Back button leaves without going through the arrow above, so brush edits
+  // are also saved as the screen closes.
+  const current = useRef(slot)
+  current.current = slot
+  useEffect(() => {
+    const c = canvas.current
+    return () => {
+      if (!dirty.current) return
+      dirty.current = false
+      toBlob(c)
+        .then((b) => api.put(piece.code, current.current, 'cut', b))
+        .catch((e) => alert(`Your brush edits weren't saved. ${e.message}`))
+    }
+  }, [piece.code])
+
   const point = (e) => {
     const r = canvas.current.getBoundingClientRect()
     return { x: ((e.clientX - r.left) / r.width) * canvas.current.width, y: ((e.clientY - r.top) / r.height) * canvas.current.height, k: canvas.current.width / r.width }

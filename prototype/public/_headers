@@ -3,3 +3,8 @@
 /pieces/*
   ! Cache-Control
   Cache-Control: public, max-age=604800
+
+# nobody else gets to put these pages inside theirs
+/*
+  X-Frame-Options: DENY
+  Content-Security-Policy: frame-ancestors 'none'

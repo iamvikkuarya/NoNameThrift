@@ -2,6 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { flushSync } from 'react-dom'
 import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 'motion/react'
 import { ASPECT, Garment, Hook } from './Garment.jsx'
+import { tiltFor } from './Rest.jsx'
+import { byKeyboard } from '../input.js'
 
 // same soft shadow as on the rail and the grid, so nothing pops when a piece takes off or lands
 const SHADOW = { filter: 'drop-shadow(0 3px 6px rgb(10 10 10 / .16))' }
@@ -32,7 +34,7 @@ async function copy(text) {
   }
 }
 
-export function Detail({ id, piece, from, instant, closing: isClosing, flights, closers, geometry, onClosing, onCovered, onClosed }) {
+export function Detail({ id, piece, from, instant, swap, rest, onSwap, closing: isClosing, flights, closers, geometry, onClosing, onCovered, onClosed }) {
   const reduced = useReducedMotion()
   // the large view's resting place; never transformed, so it is safe to measure
   const slot = useRef(null)
@@ -83,7 +85,8 @@ export function Detail({ id, piece, from, instant, closing: isClosing, flights, 
   const fromRail = useCallback((home = false) => {
     const g = (!home && from) || geometry.current?.(piece.code, home)
     const r = slot.current.getBoundingClientRect()
-    if (!g) return null
+    // going home to a card that is off screen (picked from "More from The Rest"): fade instead
+    if (!g || (home && (g.top > innerHeight || g.top + g.width < 0))) return null
     // Both boxes scale and rotate from their top centre, which is where the hook is.
     return {
       x: g.left + g.width / 2 - (r.left + r.width / 2),
@@ -100,7 +103,12 @@ export function Detail({ id, piece, from, instant, closing: isClosing, flights, 
     const runs = []
     alive.current = true
     art.jump(1)
-    if (instant) {
+    if (swap) {
+      // already on a product page: keep the background, fade the new piece in
+      veil.jump(1)
+      art.jump(0)
+      runs.push(animate(art, 1, { duration: 0.25 }), animate(info, 1, { duration: 0.25 }))
+    } else if (instant) {
       // arrived by a browser gesture, which has already done the animating
       veil.jump(1)
       info.jump(1)
@@ -126,8 +134,9 @@ export function Detail({ id, piece, from, instant, closing: isClosing, flights, 
         runs.push(animate(x, 0, TRAVEL), animate(y, 0, TRAVEL), animate(scale, 1, TRAVEL), animate(rotate, 0, TRAVEL))
       }
     }
-    if (!instant) runs.push(animate(veil, 1, { duration: 0.3 }), animate(info, 1, { duration: 0.35, delay: reduced ? 0 : 0.16 }))
-    closeBtn.current.focus({ preventScroll: true })
+    if (!instant && !swap) runs.push(animate(veil, 1, { duration: 0.3 }), animate(info, 1, { duration: 0.35, delay: reduced ? 0 : 0.16 }))
+    // a tap gets no ring round Close; focus still moves into the page for screen readers
+    ;(byKeyboard() ? closeBtn : dialog).current.focus({ preventScroll: true })
     return () => {
       // StrictMode runs this effect twice on mount. Put everything back to rest so the
       // second run starts from the same state as the first.
@@ -226,6 +235,19 @@ export function Detail({ id, piece, from, instant, closing: isClosing, flights, 
     } else animate(turn, next ? 180 : 0, TURN)
   }
 
+  // same size first, then the others; each in the order set in the admin
+  const more = rest
+    .filter((p) => p.code !== piece.code && !p.sold)
+    .sort((a, b) => (b.size === piece.size) - (a.size === piece.size))
+    .slice(0, 4)
+  // says why these are here, without claiming more of a size match than there is
+  const fits = more.filter((p) => p.size === piece.size).length
+  const why = !fits
+    ? `Nothing else in size ${piece.size} right now, so here's what else is in.`
+    : fits === more.length
+      ? `Picked for you: all size ${piece.size}, like this one.`
+      : `Size ${piece.size} first, like this one. Then a few others.`
+
   const message = `Hi! I'm interested in ${piece.code} (${piece.name}). Is it still available?`
   // Instagram on iPhone ignores the text in the link, so the message goes on the clipboard too.
   // Copying has to start inside the tap itself; the link then opens as usual.
@@ -242,7 +264,7 @@ export function Detail({ id, piece, from, instant, closing: isClosing, flights, 
     ['Fits', piece.fits],
     ['Fabric', piece.fabric],
     ['Condition', piece.condition],
-    ['Shipping', 'Free, pan-India'],
+    ['Shipping', 'Free pan-India'],
   ].filter(([, v]) => v)
 
   return (
@@ -251,7 +273,8 @@ export function Detail({ id, piece, from, instant, closing: isClosing, flights, 
       role={isClosing ? undefined : 'dialog'}
       aria-modal={isClosing ? undefined : true}
       aria-labelledby="piece-name"
-      className="fixed inset-0 z-50 overflow-y-auto overflow-x-hidden overscroll-contain"
+      tabIndex={-1}
+      className="fixed inset-0 z-50 outline-none overflow-y-auto overflow-x-hidden overscroll-contain"
     >
       <motion.div aria-hidden="true" className="fixed inset-0 bg-paper" style={{ opacity: veil }} onClick={close} />
 
@@ -271,8 +294,12 @@ export function Detail({ id, piece, from, instant, closing: isClosing, flights, 
       {/* the layout covers the veil, so clicks on its empty space close the view */}
       <div
         onClick={(e) => e.target === e.currentTarget && close()}
-        className="relative mx-auto grid min-h-full max-w-6xl content-start items-start gap-x-12 gap-y-6 px-5 pb-16 pt-20 md:grid-cols-[1.1fr_1fr] md:grid-rows-[auto_1fr] md:px-10 lg:gap-x-16">
-        <div className="relative z-10 flex flex-col items-center gap-4 md:col-start-1">
+        className="relative mx-auto grid min-h-full max-w-6xl content-start items-start gap-x-12 gap-y-6 px-5 pb-16 pt-20 md:grid-cols-[1.1fr_1fr] md:px-10 lg:gap-x-16">
+        {/* on laptops the two columns are their own box, so the pinned piece stops where they end */}
+        <div
+          onClick={(e) => e.target === e.currentTarget && close()}
+          className="contents md:col-span-2 md:grid md:grid-cols-[1.1fr_1fr] md:items-start md:gap-x-12 lg:gap-x-16">
+        <div className="relative z-10 flex flex-col items-center gap-4 md:sticky md:top-20 md:col-start-1 [@media(max-height:560px)]:md:!relative [@media(max-height:560px)]:md:!top-0">
           <div ref={slot} className="relative w-full max-w-[min(100%,58svh)] [@media(max-height:500px)]:!max-w-[50svh]" style={{ aspectRatio: ASPECT }}>
           <motion.div
             className="absolute inset-0"
@@ -324,13 +351,16 @@ export function Detail({ id, piece, from, instant, closing: isClosing, flights, 
           )}
         </div>
 
-        <motion.div style={{ opacity: info }} className="w-full md:col-start-2 md:row-span-2 md:row-start-1">
-          <p className={label}>{piece.code} · one of one</p>
+        <div className="flex w-full flex-col gap-6 md:col-start-2">
+        <motion.div style={{ opacity: info }} className="w-full">
+          <p className={label}>
+            <span className="mr-1 inline-block bg-red px-2 py-1 font-bold text-ink">{piece.code}</span> · one of one
+          </p>
           <h2 id="piece-name" className="mt-3 text-balance font-display text-5xl font-extrabold uppercase leading-[0.88] md:text-6xl lg:text-7xl">
             {piece.name}
           </h2>
           <p className="mt-4 flex items-center gap-3 font-display text-4xl font-bold">
-            <span className={piece.sold ? 'text-muted line-through decoration-2' : ''}>₹{piece.price.toLocaleString('en-IN')}</span>
+            <span className={piece.sold ? 'text-muted line-through decoration-2' : 'text-red'}>₹{piece.price.toLocaleString('en-IN')}</span>
             {piece.sold && <span className="bg-red px-3 py-1 text-2xl font-extrabold uppercase leading-none tracking-[0.06em] text-ink">Sold</span>}
           </p>
           {piece.about && <p className="mt-4 max-w-md text-lg leading-snug text-muted">{piece.about}</p>}
@@ -380,10 +410,45 @@ export function Detail({ id, piece, from, instant, closing: isClosing, flights, 
         </motion.div>
 
         {piece.closeup && (
-          <motion.figure style={{ opacity: info }} className="relative aspect-square w-full overflow-hidden bg-ink md:col-start-1 md:row-start-2">
+          <motion.figure style={{ opacity: info }} className="relative aspect-square w-full overflow-hidden bg-ink md:aspect-[4/3]">
             <img src={piece.closeup} alt={`${piece.name}, close-up of the fabric`} draggable={false} className="h-full w-full object-cover" />
             <figcaption className="absolute bottom-4 left-4 type-label text-white">Up close</figcaption>
           </motion.figure>
+        )}
+        </div>
+        </div>
+
+        {more.length > 0 && (
+          <motion.section style={{ opacity: info }} aria-labelledby="more-title" className="mt-6 w-full border-t border-ink pt-8 md:col-span-2 md:mt-10">
+            <h3 id="more-title" className="font-display text-3xl font-extrabold uppercase leading-none md:text-4xl">
+              <span className="text-red">More</span> from the rest<span className="text-red">.</span>
+            </h3>
+            <p className="mt-2 text-sm text-muted">{why}</p>
+            <ul className="mt-6 grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-4 md:gap-x-6">
+              {more.map((p) => (
+                <li key={p.code}>
+                  <button
+                    type="button"
+                    data-more={p.code}
+                    aria-label={`${p.name}, ₹${p.price}, size ${p.size}. Open`}
+                    onClick={() => !closing.current && onSwap(p)}
+                    className="group block w-full cursor-pointer text-left outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-4 focus-visible:ring-offset-paper"
+                  >
+                    <span className="relative block aspect-[9/10]">
+                      <span
+                        style={{ '--tilt': `${tiltFor(p.code)}deg` }}
+                        className="absolute inset-0 block origin-top [transform:rotate(var(--tilt))] [filter:drop-shadow(0_3px_6px_rgb(10_10_10/.16))] transition-transform duration-300 ease-out motion-reduce:transition-none [@media(hover:hover)]:group-hover:[transform:translateY(-8px)_rotate(0deg)_scale(1.04)]"
+                      >
+                        <Garment src={p.front} />
+                      </span>
+                    </span>
+                    <span className="mt-3 block font-display text-lg font-extrabold uppercase leading-none">{p.name}</span>
+                    <span className="mt-1 block text-sm text-muted">Size {p.size} · ₹{p.price.toLocaleString('en-IN')}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </motion.section>
         )}
       </div>
     </div>

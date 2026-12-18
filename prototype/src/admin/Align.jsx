@@ -1,38 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, toBlob } from './api.js'
+import { H, W, autoFit, reachesHook } from './fit.js'
 import { Button, Problem, Screen, Tabs, src } from './ui.jsx'
 
 // The shop draws its hook at this exact spot on every 900x1000 photo (see Garment.jsx).
 const HOOK = 'M450 112 V76 C450 60 476 54 476 24 C476 6 464 -6 450 -6 C437 -6 427 -1 427 7'
-const W = 900
-const H = 1000
-// where the existing photos sit on that canvas
-const FIT = {
-  front: { cx: 450, top: 96, w: 866, h: 832 },
-  back: { cx: 450, top: 96, w: 830, h: 832 },
-  side: { cx: 465, top: 98, w: 500, h: 890 },
-}
-
-function autoFit(bmp, slot) {
-  const k = 300 / Math.max(bmp.width, bmp.height)
-  const c = document.createElement('canvas')
-  c.width = Math.round(bmp.width * k)
-  c.height = Math.round(bmp.height * k)
-  const g = c.getContext('2d', { willReadFrequently: true })
-  g.drawImage(bmp, 0, 0, c.width, c.height)
-  const d = g.getImageData(0, 0, c.width, c.height).data
-  let x0 = c.width, y0 = c.height, x1 = 0, y1 = 0
-  for (let y = 0; y < c.height; y++)
-    for (let x = 0; x < c.width; x++)
-      if (d[(y * c.width + x) * 4 + 3] > 40) {
-        x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1)
-      }
-  if (x1 <= x0) return { x: 0, y: 0, s: W / bmp.width }
-  const f = FIT[slot]
-  const s = Math.min(f.w / ((x1 - x0) / k), f.h / ((y1 - y0) / k))
-  return { x: f.cx - ((x0 + x1) / 2 / k) * s, y: f.top - (y0 / k) * s, s }
-}
-
 const paint = (g, { bmp, t }) => {
   g.clearRect(0, 0, W, H)
   g.imageSmoothingQuality = 'high'
@@ -64,6 +36,7 @@ export function Align({ piece, patch }) {
   }, [piece.code])
 
   const item = items.current[slot]
+  const gaps = slots?.filter((s) => !reachesHook(items.current[s].bmp, items.current[s].t)) ?? []
   useEffect(() => {
     if (item) paint(canvas.current.getContext('2d'), item)
   })
@@ -160,7 +133,10 @@ export function Align({ piece, patch }) {
         </svg>
       </div>
       <div className="flex flex-col gap-3 lg:gap-4">
-      <p className="text-xs text-neutral-500 lg:text-sm">Drag to move, pinch or scroll to resize. The collar should meet the bottom of the red hook.</p>
+      <p className="text-xs text-neutral-500 lg:text-sm">Drag to move, pinch or scroll to resize. The collar, or the top of the hanger, should meet the bottom of the red hook.</p>
+      {gaps.length > 0 && (
+        <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">The hook doesn't reach the {gaps.join(' and ')} photo. Drag it up until they touch.</p>
+      )}
       {item && (
         <div className="flex gap-2">
           <Button quiet aria-label="Smaller" onClick={() => change((t) => scaleAt(t, 0.96, 450, 450))}>−</Button>

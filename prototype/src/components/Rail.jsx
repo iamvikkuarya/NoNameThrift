@@ -33,10 +33,14 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
 function measure(n) {
   const vw = document.documentElement.clientWidth
   const vh = window.innerHeight
-  const phone = vw < 640
+  // Phone mode (swipe, and the middle jacket faces you) is also for any touch screen: there is
+  // nothing to hover with there, so the desktop rail would only ever show jackets side-on.
+  const narrow = vw < 640
+  const phone = narrow || window.matchMedia('(hover: none)').matches
   let w, pitch, sag, pad, overflow
   if (phone) {
-    w = Math.round(Math.min(vw * 0.72, 290))
+    // tablets and sideways phones have room for more than 290px, if the height allows it
+    w = Math.round(narrow ? Math.min(vw * 0.72, 290) : clamp(Math.min(vw * 0.45, (vh - 400) * 0.9), 170, 360))
     pitch = Math.round(w * 0.42)
     sag = Math.round(Math.min(30, vw * 0.075))
     pad = (vw - pitch) / 2 // so scrollLeft = i * pitch puts piece i in the middle
@@ -392,6 +396,9 @@ export function Rail({ pieces, onReady, openCode, hiddenCodes, onOpen, geometry 
       img.src = url
       return img.decode().catch(() => {})
     })
+    // The rest of the page waits for these, so they don't compete, but not for long: on a slow
+    // connection there would be nothing to scroll down to.
+    const unblock = setTimeout(() => onReady?.(), 3500)
     Promise.race([Promise.all(photos), new Promise((ok) => setTimeout(ok, 12000))]).then(() => {
       if (!live) return
       setIntro((v) => (v === 'done' ? v : 'run'))
@@ -400,6 +407,7 @@ export function Rail({ pieces, onReady, openCode, hiddenCodes, onOpen, geometry 
     return () => {
       live = false
       clearTimeout(timer)
+      clearTimeout(unblock)
     }
   }, [reduced]) // eslint-disable-line
   useEffect(() => {

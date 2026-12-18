@@ -10,12 +10,14 @@ import App from './App.jsx'
 async function loadStock() {
   const preview = new URLSearchParams(location.search).get('preview')
   try {
-    const res = await fetch(`api/pieces${preview ? `?preview=${encodeURIComponent(preview)}` : ''}`, {
+    const res = await fetch(`/api/pieces${preview ? `?preview=${encodeURIComponent(preview)}` : ''}`, {
       headers: preview ? { 'x-admin-key': localStorage.getItem('nnt-admin-key') ?? '' } : {},
       signal: AbortSignal.timeout(20000),
     })
     if (!res.ok || !res.headers.get('content-type')?.includes('json')) throw new Error(res.status)
-    return await res.json()
+    // photo paths are from the site root, so they still load on a deeper address
+    const root = (p) => p && `/${p}`
+    return (await res.json()).map((p) => ({ ...p, front: root(p.front), back: root(p.back), side: root(p.side), closeup: root(p.closeup) }))
   } catch {
     return null
   }

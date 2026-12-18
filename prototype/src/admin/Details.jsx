@@ -1,74 +1,106 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api.js'
 import { Button, Problem, Screen } from './ui.jsx'
+import { BAD_PRICE, readPrice } from '../../worker/price.js'
 
 const FIELDS = ['name', 'price', 'size', 'condition', 'chest', 'length', 'fit', 'fabric', 'about', 'flaws']
 const input = 'mt-1 w-full rounded-lg border border-neutral-300 bg-white px-3 text-base'
 
 export function Details({ piece, patch }) {
-  const [f, setF] = useState(() => Object.fromEntries(FIELDS.map((k) => [k, piece[k] ?? ''])))
+  const [f, setF] = useState(() => Object.fromEntries(FIELDS.map((k) => [k, String(piece[k] ?? '')])))
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const latest = useRef(f)
-  const dirty = useRef(false)
+  const saved = useRef(f)
   const queue = useRef(Promise.resolve(true))
   const draft = piece.status === 'draft'
+  const badPrice = readPrice(f.price) === undefined
+
+  // Only what was changed here is sent, so another admin's edits to the other fields survive.
+  // A price that isn't a number stays behind, so it can't hold the other fields back.
+  const changed = () => FIELDS.filter((k) => latest.current[k] !== saved.current[k])
+  const dirty = () => changed().length > 0
+
+  // A live jacket saves only when asked, so what is typed is also kept in this tab: the phone's
+  // own Back button leaves this screen without asking.
+  const stashKey = `nnt-unsaved-${piece.code}`
+  const stash = () => {
+    const keys = changed()
+    if (keys.length) sessionStorage.setItem(stashKey, JSON.stringify(Object.fromEntries(keys.map((k) => [k, latest.current[k]]))))
+    else sessionStorage.removeItem(stashKey)
+  }
+  const [kept, setKept] = useState(() => (draft ? null : JSON.parse(sessionStorage.getItem(stashKey))))
+  const edit = (values) => {
+    latest.current = { ...latest.current, ...values }
+    setF(latest.current)
+    if (!draft) stash()
+  }
 
   // one save at a time, so an older one can't land after a newer one
   const save = () =>
     (queue.current = queue.current.then(async () => {
-      if (!dirty.current) return true
-      dirty.current = false
+      const keys = changed().filter((k) => k !== 'price' || readPrice(latest.current.price) !== undefined)
+      if (!keys.length) return true
+      const sent = Object.fromEntries(keys.map((k) => [k, latest.current[k]]))
       try {
-        patch(await api.update(piece.code, latest.current))
+        patch(await api.update(piece.code, sent))
+        saved.current = { ...saved.current, ...sent }
+        if (!draft) stash()
         setError('')
         return true
       } catch (e) {
-        dirty.current = true
         setError(e.message)
         return false
       }
     }))
   // drafts save as you type; a live jacket only changes when you press Save
   useEffect(() => {
-    if (!draft || !dirty.current) return
+    if (!draft || !dirty()) return
     const t = setTimeout(save, 600)
     return () => clearTimeout(t)
   }, [f]) // eslint-disable-line
   useEffect(() => () => { if (draft) save() }, []) // eslint-disable-line
   useEffect(() => {
     if (draft) return
-    const warn = (e) => dirty.current && e.preventDefault()
+    const warn = (e) => dirty() && e.preventDefault()
     addEventListener('beforeunload', warn)
     return () => removeEventListener('beforeunload', warn)
   }, [draft])
   const onBack = (e) => {
-    if (!draft && dirty.current && !confirm('Leave without saving your changes?')) e.preventDefault()
+    if (draft || !dirty()) return
+    if (confirm('Leave without saving your changes?')) sessionStorage.removeItem(stashKey)
+    else e.preventDefault()
   }
 
   const field = (k) => ({
     name: k,
     value: f[k],
-    onChange: (e) => {
-      dirty.current = true
-      latest.current = { ...latest.current, [k]: e.target.value }
-      setF(latest.current)
-    },
+    onChange: (e) => edit({ [k]: e.target.value }),
   })
 
   return (
     <Screen title="Details" width="md" onBack={onBack} back={`#/${piece.code}/${draft ? 'photos' : 'review'}`} right={piece.code}
       footer={
         <Button disabled={busy} onClick={async () => {
+          if (badPrice) return setError(BAD_PRICE)
           setBusy(true)
           if (await save()) location.hash = `#/${piece.code}/review`
           else setBusy(false)
         }}>{draft ? 'Review' : 'Save changes'}</Button>
       }>
       <Problem>{error}</Problem>
+      {kept && (
+        <div className="flex flex-col gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+          <p>You left this screen with changes that weren't saved.</p>
+          <div className="flex gap-2">
+            <Button quiet onClick={() => { edit(kept); setKept(null) }}>Bring them back</Button>
+            <Button quiet onClick={() => { sessionStorage.removeItem(stashKey); setKept(null) }}>Discard</Button>
+          </div>
+        </div>
+      )}
       <label className="text-sm">Name<input {...field('name')} className={`${input} h-12`} placeholder="Back alley biker" /></label>
       <div className="grid grid-cols-2 gap-3">
-        <label className="text-sm">Price (₹)<input {...field('price')} inputMode="numeric" className={`${input} h-12`} placeholder="1699" /></label>
+        <label className="text-sm">Price (₹)<input {...field('price')} inputMode="numeric" className={`${input} h-12`} placeholder="1699" aria-invalid={badPrice} />{badPrice && <span className="mt-1 block text-xs text-red-700">{BAD_PRICE}</span>}</label>
         <label className="text-sm">Size
           <select {...field('size')} className={`${input} h-12`}>
             <option value="">Pick</option>

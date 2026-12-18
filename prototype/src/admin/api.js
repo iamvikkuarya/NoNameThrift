@@ -30,6 +30,7 @@ export const api = {
   create: () => request('pieces', { method: 'POST' }).then((r) => r.json()),
   update: (code, fields) => send(`pieces/${code}`, 'PATCH', fields),
   remove: (code) => request(`pieces/${code}`, { method: 'DELETE' }),
+  order: (section, codes) => send('order', 'POST', { section, codes }),
   status: (code, data) => send(`pieces/${code}/status`, 'POST', data),
   upload: (code, slot, blob) =>
     request(`pieces/${code}/photos/${slot}`, { method: 'POST', headers: { 'content-type': 'image/jpeg' }, body: blob }).then((r) => r.json()),

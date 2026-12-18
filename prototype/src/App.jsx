@@ -10,6 +10,19 @@ const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform ==
 
 const NONE = []
 
+// After a reload nothing is open, and the browser must not jump the page to where it was
+// scrolled before. A piece that was open leaves its history entry behind, so the first Back
+// would only land on the same shop again: that one is passed straight through. (Stepping back
+// while the page was still loading left iPhone Safari blank.)
+history.scrollRestoration = 'manual'
+let leftover = !!(history.state?.piece || history.state?.leftover)
+if (leftover) history.replaceState({ leftover: true }, '')
+addEventListener('popstate', (e) => {
+  if (!leftover || e.state?.leftover || e.state?.piece) return
+  leftover = false
+  history.back()
+})
+
 // Instagram's own glyph, in the button's text colour.
 function InstagramGlyph() {
   return (
@@ -52,6 +65,12 @@ export default function App({ stock }) {
     const id = ++nextId.current
     setViews((vs) => [...vs.filter((v) => v.piece.code !== piece.code), { id, piece, from, instant, closing: false }])
   }, [])
+  // picked from "More from The Rest": the open page changes piece, and Back still leads to the shop
+  const swapPiece = useCallback((piece) => {
+    history.replaceState({ piece: piece.code }, '')
+    const id = ++nextId.current
+    setViews((vs) => [...vs.filter((v) => v.closing && v.piece.code !== piece.code), { id, piece, from: null, swap: true, closing: false }])
+  }, [])
   const setCovered = useCallback((id, covered) => {
     setViews((vs) => (vs.some((v) => v.id === id && !!v.covered !== covered) ? vs.map((v) => (v.id === id ? { ...v, covered } : v)) : vs))
   }, [])
@@ -70,8 +89,6 @@ export default function App({ stock }) {
   }, [])
 
   useEffect(() => {
-    // after a reload nothing is open, whatever the old history entry says
-    if (history.state?.piece) history.replaceState(null, '')
     const onPop = (e) => {
       const view = viewsRef.current.find((v) => !v.closing)
       const code = e.state?.piece
@@ -154,6 +171,9 @@ export default function App({ stock }) {
           key={v.id}
           id={v.id}
           instant={v.instant}
+          swap={v.swap}
+          rest={rest}
+          onSwap={swapPiece}
           piece={v.piece}
           from={v.from}
           closing={v.closing}

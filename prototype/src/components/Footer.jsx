@@ -1,3 +1,5 @@
+import { useEffect, useRef } from 'react'
+
 const IG = 'https://www.instagram.com/noname.thrift04/'
 const DM = 'https://ig.me/m/noname.thrift04'
 
@@ -15,8 +17,21 @@ function scrollToY(el) {
 }
 
 export function Footer() {
+  // Past the end of the page, behind Safari's toolbar, the browser paints the page colour, which
+  // left a pale strip under this footer. While the footer is in view, the page colour is its ink.
+  // Newer iOS takes that colour from the body; #root keeps the rest of the page paper.
+  const ref = useRef(null)
+  useEffect(() => {
+    const paint = (c) => [document.documentElement, document.body].forEach((el) => (el.style.backgroundColor = c))
+    const seen = new IntersectionObserver(([e]) => paint(e.isIntersecting ? 'var(--color-ink)' : ''))
+    seen.observe(ref.current)
+    return () => {
+      seen.disconnect()
+      paint('')
+    }
+  }, [])
   return (
-    <footer className="bg-ink px-5 pb-6 pt-16 text-paper md:px-10 md:pt-24">
+    <footer ref={ref} className="bg-ink px-5 pb-6 pt-16 text-paper md:px-10 md:pt-24">
       <div className="grid gap-12 md:grid-cols-2 md:gap-x-8 lg:grid-cols-4">
         <div className="md:col-span-2">
           <p className={label}>One of one. Once it's gone, it's gone.</p>
@@ -52,17 +67,22 @@ export function Footer() {
             <button type="button" className={link} onClick={() => scrollToY()}>The rail</button>
             <button type="button" className={link} onClick={() => scrollToY(document.getElementById('the-rest'))}>The rest</button>
             <a className={link} href={DM} target="_blank" rel="noopener noreferrer">DM us</a>
-            <a className={link} href="admin.html">Vault</a>
+            <a className={link} href="/admin.html">Vault</a>
           </div>
         </nav>
       </div>
 
-      {/* SVG text, so the name spans the full width at any screen size */}
-      <svg viewBox="0 0 1000 168" className="mt-16 block w-4/5 md:mt-24 md:w-[calc(50%-1rem)]" role="img" aria-label="No Name Thrift">
-        <text x="0" y="163" textLength="1000" lengthAdjust="spacingAndGlyphs" className="fill-paper font-display" fontSize="215" fontWeight="900">
-          NO NAME <tspan className="fill-red">THRIFT</tspan>
-        </text>
-      </svg>
+      {/* The badge carries the shop's name, so the big line says something else. Their widths are
+          1000 : 163, the box and the letter height of that line, so the two are always one height. */}
+      <div className="mt-16 flex flex-col-reverse items-start gap-6 md:mt-24 md:flex-row md:items-end md:justify-between">
+        {/* SVG text, so the line spans its width at any screen size */}
+        <svg viewBox="0 0 1000 168" className="block w-4/5 md:w-[calc(50%-1rem)]" role="img" aria-label="Name it yours">
+          <text x="0" y="163" textLength="1000" lengthAdjust="spacingAndGlyphs" className="fill-paper font-display" fontSize="215" fontWeight="900">
+            NAME IT <tspan className="fill-red">YOURS.</tspan>
+          </text>
+        </svg>
+        <img src="/brand/badge.svg" alt="No Name Thrift" width="256" height="256" loading="lazy" className="aspect-square h-auto w-[13.04%] shrink-0 md:mb-[3px] md:w-[calc(8.15%-0.163rem)]" />
+      </div>
 
       <div className={`mt-6 flex flex-col gap-2 md:flex-row md:justify-between ${label}`}>
         <span>© {new Date().getFullYear()} No Name Thrift</span>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api, shrink } from './api.js'
 import { Button, Problem, Screen, Tabs, src } from './ui.jsx'
 
@@ -13,6 +13,7 @@ export function Photos({ piece, patch }) {
   const [state, setState] = useState({})
   const [error, setError] = useState('')
   const [thumbs, setThumbs] = useState({})
+  const [viewing, setViewing] = useState(null)
   const set = (slot, v) => setState((s) => ({ ...s, [slot]: v }))
 
   // cutouts from an earlier visit that haven't been aligned yet
@@ -101,9 +102,13 @@ export function Photos({ piece, patch }) {
         const hint = required.includes(slot) ? 'Required' : slot === 'closeup' ? 'Optional, background kept' : 'Optional'
         const thumb = thumbs[slot] || src(piece[slot])
         return (
-          <label key={slot} className="flex cursor-pointer items-center gap-3 rounded-xl border border-neutral-200 p-2 hover:bg-neutral-50">
+          <label key={slot} className="flex cursor-pointer items-center gap-3 rounded-xl border border-neutral-200 p-2 hover:bg-neutral-50 focus-within:ring-2 focus-within:ring-neutral-900">
             <span className="flex h-16 w-16 flex-none items-center justify-center overflow-hidden rounded-lg bg-neutral-100 text-2xl text-neutral-400">
-              {thumb ? <img src={thumb} alt="" className="h-full w-full object-contain" /> : '+'}
+              {thumb && state[slot] !== 'working' ? (
+                <button type="button" onClick={(e) => { e.preventDefault(); setViewing([slot, label, thumb]) }} aria-label={`Enlarge ${label} photo`} className="h-full w-full cursor-zoom-in">
+                  <img src={thumb} alt="" className="h-full w-full object-contain" />
+                </button>
+              ) : '+'}
             </span>
             <span className="flex-1">
               <span className="block text-sm">{label}</span>
@@ -111,6 +116,9 @@ export function Photos({ piece, patch }) {
                 {state[slot] === 'working' ? 'Uploading and processing…' : state[slot] === 'ready' && slot !== 'closeup' ? 'New photo, not saved to the jacket yet. Continue to finish it.' : has(slot) ? 'Done. Tap to replace.' : hint}
               </span>
             </span>
+            {thumb && state[slot] !== 'working' && (
+              <button type="button" onClick={(e) => { e.preventDefault(); setViewing([slot, label, thumb]) }} className="h-11 flex-none rounded-lg px-2 text-xs font-medium underline hover:bg-neutral-100">View</button>
+            )}
             {state[slot] === 'ready' && slot !== 'closeup' && (
               <button type="button" onClick={(e) => discard(e, slot)} className="h-11 flex-none rounded-lg px-2 text-xs text-red-700 hover:bg-red-50">Discard</button>
             )}
@@ -119,6 +127,80 @@ export function Photos({ piece, patch }) {
         )
       })}
       </div>
+      {viewing && <Viewer code={piece.code} slot={viewing[0]} label={viewing[1]} url={viewing[2]} onClose={() => setViewing(null)} />}
     </Screen>
+  )
+}
+
+const BACKDROPS = {
+  cutout: 'bg-[repeating-conic-gradient(#e5e5e5_0_25%,#fff_0_50%)] bg-[length:20px_20px]',
+  dark: 'bg-neutral-900',
+  original: 'bg-neutral-100',
+}
+
+// Full screen look at one photo, to check the background came off cleanly.
+function Viewer({ code, slot, label, url, onClose }) {
+  const dialog = useRef(null)
+  const [view, setView] = useState('cutout')
+  const [original, setOriginal] = useState(null)
+  const [zoom, setZoom] = useState(false)
+  const cut = slot !== 'closeup' // the close-up keeps its background
+  const spot = useRef(null) // where the photo was tapped, as a share of its width and height
+
+  // zoom into the tapped spot, not the top left corner
+  useEffect(() => {
+    if (!zoom || !spot.current) return
+    const box = dialog.current.querySelector('[data-scroll]')
+    const img = box.firstElementChild
+    box.scrollLeft = spot.current.x * img.clientWidth - box.clientWidth / 2
+    box.scrollTop = spot.current.y * img.clientHeight - box.clientHeight / 2
+  }, [zoom])
+  const toggle = (e) => {
+    const img = e.currentTarget
+    if (!zoom) {
+      // unzoomed, the photo is letterboxed inside its element
+      const r = img.getBoundingClientRect()
+      const k = Math.min(r.width / img.naturalWidth, r.height / img.naturalHeight)
+      const w = img.naturalWidth * k
+      const h = img.naturalHeight * k
+      spot.current = { x: (e.clientX - r.left - (r.width - w) / 2) / w, y: (e.clientY - r.top - (r.height - h) / 2) / h }
+    }
+    setZoom(!zoom)
+  }
+
+  useEffect(() => {
+    dialog.current.showModal()
+  }, [])
+  useEffect(() => {
+    if (!cut) return
+    let gone = false
+    let made
+    api.photo(code, slot, 'orig').then((b) => {
+      if (b && !gone) setOriginal((made = URL.createObjectURL(b)))
+    }, () => {})
+    return () => {
+      gone = true
+      if (made) URL.revokeObjectURL(made)
+    }
+  }, [code, slot, cut])
+
+  const tabs = [['cutout', 'Cutout'], ['dark', 'On black'], ...(original ? [['original', 'Original']] : [])]
+  return (
+    <dialog ref={dialog} onClose={onClose} aria-label={`${label} photo`} className="m-0 flex h-dvh max-h-none w-screen max-w-none flex-col gap-3 bg-white p-3">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-base font-medium">{label}</h2>
+        <button type="button" onClick={() => dialog.current.close()} className="h-11 rounded-lg bg-neutral-900 px-4 text-sm font-medium text-white">Close</button>
+      </div>
+      {cut && <Tabs value={view} onChange={setView} items={tabs} />}
+      <div data-scroll className={`min-h-0 flex-1 overflow-auto rounded-xl border border-neutral-200 ${BACKDROPS[cut ? view : 'original']}`}>
+        <img
+          src={view === 'original' && original ? original : url}
+          alt={`${label} photo`}
+          onClick={toggle}
+          className={zoom ? 'w-[250%] max-w-none cursor-zoom-out md:w-[150%]' : 'h-full w-full cursor-zoom-in object-contain'}
+        />
+      </div>
+      <p className="text-center text-xs text-neutral-500">Tap the photo to zoom {zoom ? 'out' : 'in'}.</p>
+    </dialog>
   )
 }
