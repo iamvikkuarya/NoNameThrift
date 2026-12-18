@@ -1,8 +1,10 @@
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/big-shoulders'
-import '@fontsource-variable/schibsted-grotesk'
-import '@fontsource/fragment-mono/400.css'
+import '@fontsource/poppins/400.css'
+import '@fontsource/poppins/500.css'
+import '@fontsource/poppins/600.css'
+import '@fontsource/poppins/700.css'
 import './index.css'
 import App from './App.jsx'
 
@@ -45,7 +47,7 @@ const request = loadStock()
 // fonts (they are preloaded), but never more than a couple of seconds. ₹ is in its own file.
 const fonts = Promise.race([
   Promise.allSettled(
-    ['800 1em "Big Shoulders Variable"', '400 1em "Schibsted Grotesk Variable"', '400 1em "Fragment Mono"'].map((f) => document.fonts.load(f, 'A₹')),
+    ['800 1em "Big Shoulders Variable"', '400 1em "Poppins"', '600 1em "Poppins"'].map((f) => document.fonts.load(f, 'A₹')),
   ),
   new Promise((ok) => setTimeout(ok, 2500)),
 ])

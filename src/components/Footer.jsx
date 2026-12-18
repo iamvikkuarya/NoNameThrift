@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react'
 const IG = 'https://www.instagram.com/noname.thrift04/'
 const DM = 'https://ig.me/m/noname.thrift04'
 
-const STEPS = ['Find your piece', 'Tap DM to order', 'Send the message']
+const STEPS = ['Find your piece', 'Add to cart', 'Pay online']
 
 const label = 'type-label text-paper-muted'
 const link =
@@ -54,7 +54,7 @@ export function Footer() {
           <ol className="mt-4 grid gap-3">
             {STEPS.map((s, i) => (
               <li key={s} className="flex items-baseline gap-4">
-                <span className="font-mono text-xs text-red">0{i + 1}</span>
+                <span className="text-xs text-red">0{i + 1}</span>
                 <span className="font-display text-2xl font-bold uppercase leading-none">{s}</span>
               </li>
             ))}
@@ -83,6 +83,14 @@ export function Footer() {
         </svg>
         <img src="/brand/badge.svg" alt="No Name Thrift" width="256" height="256" loading="lazy" className="aspect-square h-auto w-[13.04%] shrink-0 md:mb-[3px] md:w-[calc(8.15%-0.163rem)]" />
       </div>
+
+      <nav aria-label="Policies" className={`mt-10 flex flex-wrap gap-x-5 ${label}`}>
+        {['Terms', 'Privacy', 'Refunds', 'Shipping', 'Contact'].map((t) => (
+          <a key={t} href={`/${t.toLowerCase()}`} className="flex min-h-11 items-center outline-none hover:text-paper focus-visible:ring-2 focus-visible:ring-red md:min-h-0">
+            {t}
+          </a>
+        ))}
+      </nav>
 
       <div className={`mt-6 flex flex-col gap-2 md:flex-row md:justify-between ${label}`}>
         <span>© {new Date().getFullYear()} No Name Thrift</span>

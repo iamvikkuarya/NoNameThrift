@@ -4,6 +4,7 @@ import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 
 import { ASPECT, Garment, Hook } from './Garment.jsx'
 import { tiltFor } from './Rest.jsx'
 import { byKeyboard } from '../input.js'
+import { AddToCart } from './CartButtons.jsx'
 
 // same soft shadow as on the rail and the grid, so nothing pops when a piece takes off or lands
 const SHADOW = { filter: 'drop-shadow(0 3px 6px rgb(10 10 10 / .16))' }
@@ -15,24 +16,6 @@ const TURN = { type: 'spring', stiffness: 90, damping: 13, mass: 1 }
 const UNFLIP = { duration: 0.45, ease: [0.45, 0, 0.25, 1] }
 // side <-> front during the trip to and from the rail
 const POSE = { duration: 0.42, ease: [0.45, 0, 0.25, 1] }
-
-async function copy(text) {
-  try {
-    await navigator.clipboard.writeText(text)
-    return true
-  } catch {
-    // http:// on a LAN address has no Clipboard API; fall back.
-    const t = document.createElement('textarea')
-    t.value = text
-    t.style.position = 'fixed'
-    t.style.opacity = '0'
-    ;(document.querySelector('[role="dialog"]') ?? document.body).appendChild(t)
-    t.select()
-    const ok = document.execCommand('copy')
-    t.remove()
-    return ok
-  }
-}
 
 export function Detail({ id, piece, from, instant, swap, rest, onSwap, closing: isClosing, flights, closers, geometry, onClosing, onCovered, onClosed }) {
   const reduced = useReducedMotion()
@@ -63,7 +46,6 @@ export function Detail({ id, piece, from, instant, swap, rest, onSwap, closing: 
   const frontShow = useTransform(pose, (p) => (p < 0.5 ? 0 : 1))
 
   const [showBack, setShowBack] = useState(false)
-  const [copied, setCopied] = useState(null)
 
   // where the garment is on screen right now, for a view that takes over mid-flight
   useLayoutEffect(() => {
@@ -248,13 +230,6 @@ export function Detail({ id, piece, from, instant, swap, rest, onSwap, closing: 
       ? `Picked for you: all size ${piece.size}, like this one.`
       : `Size ${piece.size} first, like this one. Then a few others.`
 
-  const message = `Hi! I'm interested in ${piece.code} (${piece.name}). Is it still available?`
-  // Instagram on iPhone ignores the text in the link, so the message goes on the clipboard too.
-  // Copying has to start inside the tap itself; the link then opens as usual.
-  const onOrder = async () => {
-    setCopied((await copy(message)) ? 'ok' : 'fail')
-  }
-
   const face = { backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' }
   const btn =
     'inline-flex h-12 items-center justify-center gap-2 px-6 text-[13px] font-semibold uppercase tracking-[0.08em] transition-transform duration-200 active:scale-[0.98] outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-paper'
@@ -386,26 +361,7 @@ export function Detail({ id, piece, from, instant, swap, rest, onSwap, closing: 
               </a>
             </div>
           ) : (
-          <>
-          <div className="mt-6 grid">
-            <a
-              href={`https://ig.me/m/noname.thrift04?text=${encodeURIComponent(message)}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={onOrder}
-              className={`${btn} bg-red text-ink`}
-            >
-              DM to order <span aria-hidden="true">→</span>
-            </a>
-          </div>
-          <p className="mt-4 text-sm text-muted" aria-live="polite">
-            {copied === 'ok'
-              ? 'Message copied. In the chat, paste it and hit send.'
-              : copied === 'fail'
-                ? `Tell us ${piece.code} in the chat so we know which one you want.`
-                : 'We copy the message for you. In the chat, paste it and hit send.'}
-          </p>
-          </>
+            <AddToCart key={piece.code} piece={piece} btn={btn} />
           )}
         </motion.div>
 

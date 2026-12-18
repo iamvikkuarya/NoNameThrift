@@ -1,6 +1,8 @@
 // API for the shop and for /admin.html. Jacket details live in D1, photos in R2:
 // PHOTOS is what customers see, PRIVATE holds raw uploads and unfinished cutouts.
 import { accessAllows } from './access.js'
+import { ORDERS_TABLE, adminOrders, shopCheckout } from './checkout.js'
+import { configured } from './phonepe.js'
 import { BAD_PRICE, readPrice } from './price.js'
 
 const SLOTS = ['front', 'back', 'side', 'closeup']
@@ -25,19 +27,26 @@ function init(db) {
         price INTEGER,
         name TEXT, size TEXT, condition TEXT, about TEXT, fabric TEXT, chest TEXT, length TEXT, fit TEXT, flaws TEXT,
         front TEXT, back TEXT, side TEXT, closeup TEXT)`),
+      db.prepare(ORDERS_TABLE),
     ])
     // where the jacket is meant to go: 1 = rail (needs a side photo), 0 = the rest
     const cols = await db.prepare('PRAGMA table_info(pieces)').all()
-    const add = async (name, type) => {
-      if (cols.results.some((c) => c.name === name)) return
+    const orderCols = await db.prepare('PRAGMA table_info(orders)').all()
+    const add = async (name, type, table = 'pieces') => {
+      if ((table === 'orders' ? orderCols : cols).results.some((c) => c.name === name)) return
       // right after a deploy, another copy of the server may add it first
-      await db.prepare(`ALTER TABLE pieces ADD COLUMN ${name} ${type}`).run().catch((e) => {
+      await db.prepare(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`).run().catch((e) => {
         if (!/duplicate column/i.test(e.message)) throw e
       })
     }
     await add('for_rail', 'INTEGER NOT NULL DEFAULT 0')
     // place in The Rest, lowest first
     await add('rest_position', 'INTEGER')
+    // set while someone is paying for it
+    await add('held_until', 'INTEGER')
+    await add('held_by', 'TEXT')
+    await add('url', 'TEXT', 'orders')
+    await add('token', 'TEXT', 'orders')
   })().catch((e) => {
     ready = null
     throw e
@@ -45,7 +54,7 @@ function init(db) {
   return ready
 }
 
-const shape = (r) => ({ ...r, num: undefined, code: codeFor(r.num) })
+const shape = (r) => ({ ...r, num: undefined, held_by: undefined, code: codeFor(r.num) })
 // the sample jackets' photos were redone under the same names, and browsers keep them for a week
 const fresh = (p) => (p?.startsWith('pieces/') ? `${p}?v=2` : p)
 
@@ -62,6 +71,7 @@ const forShop = (r) => ({
   front: fresh(r.front), back: fresh(r.back), side: r.side, closeup: r.closeup,
   hero: r.rail_position != null,
   sold: r.status === 'sold',
+  held: r.status === 'live' && r.held_until > Date.now(),
 })
 
 async function authed(request, env) {
@@ -116,6 +126,8 @@ function missing(row, rail = false) {
 async function admin(request, env, path) {
   const db = env.DB
   const method = request.method
+  const orders = await adminOrders(request, env, path)
+  if (orders) return orders
   if (path === 'pieces' && method === 'GET') {
     const { results } = await db.prepare('SELECT * FROM pieces ORDER BY num DESC').all()
     return json(results.map(shape))
@@ -179,15 +191,15 @@ async function admin(request, env, path) {
     if (status === 'sold') {
       // stays on the site (and on its rail spot) with a Sold mark, until it is removed
       if (row.status !== 'live') return fail(400, 'Only a live jacket can be marked sold.')
-      await db.prepare("UPDATE pieces SET status = 'sold' WHERE num = ?").bind(num).run()
+      await db.prepare("UPDATE pieces SET status = 'sold', held_by = NULL, held_until = NULL WHERE num = ?").bind(num).run()
     } else if (status === 'removed') {
       if (row.status !== 'sold') return fail(400, 'Mark it sold first.')
-      await db.prepare("UPDATE pieces SET status = 'removed', rail_position = NULL, for_rail = 0 WHERE num = ?").bind(num).run()
+      await db.prepare("UPDATE pieces SET status = 'removed', rail_position = NULL, for_rail = 0, held_by = NULL, held_until = NULL WHERE num = ?").bind(num).run()
     } else {
       if (rail && status !== 'live' && row.status !== 'live') return fail(400, 'Only a live jacket can go on the rail.')
       if (rail !== undefined) await setRail(db, row, rail, replace)
       const arriving = row.status === 'draft' || row.status === 'removed'
-      if (status === 'live') await db.prepare(`UPDATE pieces SET status = 'live'${arriving ? `, ${FIRST_IN_REST}` : ''} WHERE num = ?`).bind(num).run()
+      if (status === 'live') await db.prepare(`UPDATE pieces SET status = 'live'${arriving ? `, ${FIRST_IN_REST}` : ''}${row.status !== 'live' ? ', held_by = NULL, held_until = NULL' : ''} WHERE num = ?`).bind(num).run()
     }
     return json(shape(await get(db, num)))
   }
@@ -265,7 +277,7 @@ export default {
         const want = url.searchParams.get('preview')?.match(/^NN-(\d+)$/)
         if (want && (await authed(request, env))) preview = Number(want[1])
         const { results } = await env.DB.prepare("SELECT * FROM pieces WHERE (status IN ('live', 'sold') OR num = ?) AND front IS NOT NULL ORDER BY rail_position IS NULL, rail_position, rest_position IS NULL, rest_position, num").bind(preview).all()
-        return json(results.map(forShop))
+        return json(results.map((r) => ({ ...forShop(r), pay: configured(env) })))
       }
       if (url.pathname.startsWith('/api/admin/')) {
         if (!(await authed(request, env))) return fail(401, 'Wrong admin key.')
@@ -274,7 +286,7 @@ export default {
         if (request.method !== 'GET' && origin && origin !== url.origin) return fail(403, 'That request came from another site.')
         return await admin(request, env, url.pathname.slice(11))
       }
-      return fail(404, 'Not found')
+      return (await shopCheckout(request, env, url)) ?? fail(404, 'Not found')
     } catch (e) {
       if (e instanceof UserError) return fail(409, e.message)
       console.error(e)

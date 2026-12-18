@@ -26,6 +26,8 @@ const send = (path, method, data) =>
   request(path, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) }).then((r) => r.json())
 
 export const api = {
+  orders: () => request('orders').then((r) => r.json()),
+  shipped: (id) => request(`orders/${id}/shipped`, { method: 'POST' }),
   list: () => request('pieces').then((r) => r.json()),
   create: () => request('pieces', { method: 'POST' }).then((r) => r.json()),
   update: (code, fields) => send(`pieces/${code}`, 'PATCH', fields),

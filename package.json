@@ -10,8 +10,7 @@
   },
   "dependencies": {
     "@fontsource-variable/big-shoulders": "^5.3.1",
-    "@fontsource-variable/schibsted-grotesk": "^5.3.1",
-    "@fontsource/fragment-mono": "^5.3.1",
+    "@fontsource/poppins": "^5.3.1",
     "motion": "^15.0.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

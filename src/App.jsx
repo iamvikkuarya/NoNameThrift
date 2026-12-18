@@ -3,6 +3,7 @@ import { EmptyRail, Rail } from './components/Rail.jsx'
 import { Rest } from './components/Rest.jsx'
 import { Detail } from './components/Detail.jsx'
 import { Footer } from './components/Footer.jsx'
+import { CartLink } from './components/CartButtons.jsx'
 
 // iOS animates its own back/forward swipe: by the time we hear about it, the other
 // page is already on screen, so playing our animation on top of it looks broken.
@@ -22,6 +23,22 @@ addEventListener('popstate', (e) => {
   leftover = false
   history.back()
 })
+
+// The policy pages are real page loads, so Back may load the shop afresh: return to where it was.
+// Storage can be blocked, and then even touching it throws.
+addEventListener('pagehide', () => {
+  try {
+    sessionStorage.setItem('nnt-scroll', scrollY)
+  } catch {
+    // no storage: the place just isn't remembered
+  }
+})
+let returnTo = 0
+try {
+  if (performance.getEntriesByType('navigation')[0]?.type === 'back_forward') returnTo = Number(sessionStorage.getItem('nnt-scroll'))
+} catch {
+  // as above
+}
 
 // Instagram's own glyph, in the button's text colour.
 function InstagramGlyph() {
@@ -104,6 +121,14 @@ export default function App({ stock }) {
     return () => window.removeEventListener('popstate', onPop)
   }, [openPiece, all])
 
+  // the page is only tall enough to scroll back once the grid and footer are in
+  const complete = !loading && (railReady || !pieces.length)
+  useLayoutEffect(() => {
+    if (!complete || !returnTo) return
+    window.scrollTo(0, returnTo)
+    returnTo = 0
+  }, [complete])
+
   const locked = views.length > 0
   useLayoutEffect(() => {
     if (!locked) return
@@ -125,6 +150,8 @@ export default function App({ stock }) {
               NO NAME <span className="text-red">THRIFT</span>
             </span>
           </div>
+          <div className="flex items-center gap-2 md:gap-3">
+          <CartLink />
           <a
             href="https://www.instagram.com/noname.thrift04/"
             target="_blank"
@@ -132,8 +159,9 @@ export default function App({ stock }) {
             className="relative inline-flex h-9 items-center gap-1.5 bg-ink px-3 text-[10px] font-semibold uppercase tracking-[0.08em] text-paper outline-none transition duration-200 before:absolute before:-inset-1 hover:bg-red hover:text-ink focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 active:scale-[0.96] md:h-11 md:px-4 md:text-[13px]"
           >
             <InstagramGlyph />
-            Instagram
+            <span className="max-[430px]:sr-only">Instagram</span>
           </a>
+          </div>
         </header>
 
         <main className="flex flex-1 flex-col justify-center py-5 [@media(max-height:640px)]:!py-2.5">
@@ -158,7 +186,7 @@ export default function App({ stock }) {
         </main>
         </div>
 
-        {!loading && (railReady || !pieces.length) && (
+        {complete && (
           <>
             <Rest pieces={rest} hiddenCodes={views.map((v) => v.piece.code)} onOpen={openPiece} geometry={restGeometry} />
             <Footer />

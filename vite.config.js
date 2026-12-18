@@ -8,7 +8,7 @@ const preloadFonts = {
   name: 'preload-fonts',
   transformIndexHtml: (html, { bundle }) =>
     Object.keys(bundle ?? {})
-      .filter((f) => /(big-shoulders-latin-wght-normal|schibsted-grotesk-latin-wght-normal|fragment-mono-latin-400-normal)-.*\.woff2$/.test(f))
+      .filter((f) => /(big-shoulders-latin-wght-normal|poppins-latin-400-normal|poppins-latin-600-normal)-.*\.woff2$/.test(f))
       .map((f) => ({ tag: 'link', attrs: { rel: 'preload', as: 'font', type: 'font/woff2', href: `/${f}`, crossorigin: true }, injectTo: 'head' })),
 }
 
@@ -20,6 +20,6 @@ export default defineConfig({
   // the dev server is sometimes opened to the Wi-Fi: never hand out raw photos or the admin key as files
   server: { fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.wrangler/**', '.dev.vars', '.dev.vars.*', '**/photos-original/**', '**/logo/**', '**/.playwright-mcp/**'] } },
   environments: {
-    client: { build: { rollupOptions: { input: { main: 'index.html', admin: 'admin.html' } } } },
+    client: { build: { rollupOptions: { input: Object.fromEntries(['index', 'admin', 'terms', 'privacy', 'refunds', 'shipping', 'contact', 'order', 'cart'].map((n) => [n, `${n}.html`])) } } },
   },
 })
