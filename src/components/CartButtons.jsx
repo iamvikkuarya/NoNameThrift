@@ -16,6 +16,21 @@ export function CartLink() {
   )
 }
 
+// beside the price on each card in the grid
+export function CardCart({ piece }) {
+  const inCart = useCart().includes(piece.code)
+  const cls = 'absolute bottom-0 right-0 flex h-7 items-center gap-1 border border-ink px-2.5 text-[10px] font-semibold uppercase tracking-[0.06em] outline-none transition duration-200 before:absolute before:-inset-2 focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 active:scale-[0.96]'
+  return inCart ? (
+    <a href="/cart" aria-label={`View cart, ${piece.name} is in it`} className={`${cls} bg-ink text-paper`}>
+      Cart <span aria-hidden="true">→</span>
+    </a>
+  ) : (
+    <button type="button" onClick={() => addToCart(piece.code)} aria-label={`Add ${piece.name} to cart`} className={`${cls} bg-white text-ink hover:bg-ink hover:text-paper`}>
+      Add <span aria-hidden="true">+</span>
+    </button>
+  )
+}
+
 // on a product page
 export function AddToCart({ piece, btn }) {
   const inCart = useCart().includes(piece.code)

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
+import { CardCart } from './CartButtons.jsx'
 import { Garment } from './Garment.jsx'
 
 const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL']
@@ -65,7 +66,7 @@ export function Rest({ pieces, hiddenCodes, onOpen, geometry }) {
         <ul className="mt-10 grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-3 md:gap-x-8 md:gap-y-14 lg:grid-cols-4">
           {/* filtered-out pieces are only hidden: removing them would reload their photos on the way back */}
           {pieces.map((p) => (
-            <li key={p.code} hidden={filter != null && p.size !== filter}>
+            <li key={p.code} hidden={filter != null && p.size !== filter} className="relative self-start">
               <button
                 type="button"
                 data-rest={p.code}
@@ -88,10 +89,14 @@ export function Rest({ pieces, hiddenCodes, onOpen, geometry }) {
                   </span>
                 </span>
                 <span className="mt-3 block font-display text-lg font-extrabold uppercase leading-none md:text-xl">{p.name}</span>
-                <span className="mt-1.5 block type-meta text-muted">
-                  {p.code} · size {p.size}<span className="hidden md:inline"> · </span><span className={`block md:inline ${p.sold ? 'line-through' : 'text-ink'}`}>₹{p.price.toLocaleString('en-IN')}</span>
+                <span className="mt-1.5 block type-meta !text-[13px] text-muted">
+                  {p.code} · size {p.size}
+                </span>
+                <span className={`mt-2 block font-display text-2xl font-extrabold leading-none md:text-3xl ${p.sold ? 'text-muted line-through' : 'text-red'}`}>
+                  ₹{p.price.toLocaleString('en-IN')}
                 </span>
               </button>
+              {!p.sold && <CardCart piece={p} />}
             </li>
           ))}
         </ul>

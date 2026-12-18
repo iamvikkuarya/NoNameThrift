@@ -28,6 +28,17 @@ const ENTER = { duration: 1.05, stagger: 0.085, ease: [0.22, 1, 0.36, 1], lag: -
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
 
+// The tallest a jacket can be for the rail, its name and price to fit under the header on one screen.
+// The height is the one that holds still while a phone's URL bar comes and goes.
+function fitHeight(sag, top, forward) {
+  const vh = document.documentElement.clientHeight
+  let above = 0
+  document.querySelectorAll('[data-above-rail]').forEach((el) => (above += el.offsetHeight))
+  const gaps = vh <= 640 ? 22 : 44
+  const label = vh <= 500 ? 40 : 72
+  return (vh - (above || 270) - gaps - label - top - sag - 24) / forward
+}
+
 // All of the rail's measurements, in px. The rod is a parabola from `end` to
 // `vw - end`: `top` at both brackets, `top + sag` in the middle. `rod` is its thickness.
 function measure(n) {
@@ -37,28 +48,29 @@ function measure(n) {
   // nothing to hover with there, so the desktop rail would only ever show jackets side-on.
   const narrow = vw < 640
   const phone = narrow || window.matchMedia('(hover: none)').matches
+  const forward = phone ? 1.1 : 1.15
+  const top = phone || vh < 640 ? 16 : 26 // phone values never read vh: its URL bar changes it mid-scroll
+  // never so small the jackets stop being jackets
+  const widest = (sag) => Math.max(100, fitHeight(sag, top, forward) * ASPECT)
   let w, pitch, sag, pad, overflow
   if (phone) {
     // tablets and sideways phones have room for more than 290px, if the height allows it
-    w = Math.round(narrow ? Math.min(vw * 0.72, 290) : clamp(Math.min(vw * 0.45, (vh - 400) * 0.9), 170, 360))
-    pitch = Math.round(w * 0.42)
     sag = Math.round(Math.min(30, vw * 0.075))
+    w = Math.round(Math.min(narrow ? Math.min(vw * 0.72, 290) : Math.min(vw * 0.45, 360), widest(sag)))
+    pitch = Math.round(w * 0.42)
     pad = (vw - pitch) / 2 // so scrollLeft = i * pitch puts piece i in the middle
     overflow = true
   } else {
     const margin = Math.max(28, vw * 0.05)
-    const short = vh < 640
     const byWidth = (vw - 2 * margin) / ((n - 1) * 0.42 + 1)
-    const byHeight = (vh - (short ? 330 : 430)) / 1.2
-    w = Math.round(clamp(Math.min(byWidth, 330, byHeight), 150, 330))
+    sag = Math.round(clamp(Math.min(vw * 0.034, vh * 0.055), 18, 55))
+    w = Math.round(Math.min(clamp(byWidth, 150, 330), widest(sag)))
     // pieces hang side-on, so they only need about 0.4 of their width each
     const spread = n > 1 ? (vw - 2 * margin - w) / (n - 1) : w
     pitch = Math.round(clamp(spread, w * 0.4, w * 0.48))
-    sag = Math.round(clamp(Math.min(vw * 0.034, vh * 0.055), 18, 55))
     overflow = (n - 1) * pitch + w + 32 > vw
     pad = overflow ? Math.round(w * 0.75 - pitch / 2) : (vw - n * pitch) / 2
   }
-  const forward = phone ? 1.1 : 1.15
   const h = Math.round(w / ASPECT)
   return {
     vw,
@@ -73,7 +85,7 @@ function measure(n) {
     phone,
     overflow,
     forward,
-    top: phone || vh < 640 ? 16 : 26, // phone values never read vh: its URL bar changes it mid-scroll
+    top,
     part: Math.round(phone ? w * 0.22 : Math.max(w * 0.07, w * 0.72 - pitch)),
   }
 }
@@ -781,11 +793,14 @@ export function Rail({ pieces, onReady, openCode, hiddenCodes, onOpen, geometry 
         {intro === 'wait' ? (
           <p className="animate-pulse pt-2 type-label text-muted motion-reduce:animate-none">Bringing out the rail…</p>
         ) : shown ? (
-          <motion.div key={shown.code} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22 }}>
-            <p className="font-display text-2xl font-extrabold uppercase leading-none">{shown.name}</p>
-            <p className="mt-1.5 type-meta text-muted">
-              {shown.code} · size {shown.size} · <span className={shown.sold ? 'line-through' : 'text-ink'}>₹{shown.price.toLocaleString('en-IN')}</span>
-              {shown.sold && <span className="ml-2 bg-red px-1.5 py-0.5 text-ink">Sold</span>}
+          <motion.div key={shown.code} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22 }} className="flex flex-wrap items-baseline justify-center gap-x-3 gap-y-1.5">
+            <p className="basis-full font-display text-2xl font-extrabold uppercase leading-none [@media(max-height:500px)]:basis-auto">{shown.name}</p>
+            <p className="type-meta !text-sm text-muted">
+              {shown.code} · size {shown.size}
+            </p>
+            <p className="font-display text-3xl font-extrabold leading-none">
+              <span className={shown.sold ? 'text-muted line-through' : 'text-red'}>₹{shown.price.toLocaleString('en-IN')}</span>
+              {shown.sold && <span className="ml-2 bg-red px-1.5 text-lg uppercase text-ink">Sold</span>}
             </p>
           </motion.div>
         ) : (

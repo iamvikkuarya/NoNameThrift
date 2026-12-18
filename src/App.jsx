@@ -144,7 +144,7 @@ export default function App({ stock }) {
           under its status bar and toolbar, so the page would show through there. */}
       <div inert={!!open} className={`overflow-x-clip ${views.some((v) => v.covered) ? 'invisible' : ''}`}>
         <div className="flex min-h-[92svh] flex-col max-md:min-h-[100svh]">
-        <header className="flex items-center justify-between px-5 py-4 md:px-10 md:py-5 [@media(max-height:640px)]:!py-2.5">
+        <header data-above-rail className="flex items-center justify-between px-5 py-4 md:px-10 md:py-5 [@media(max-height:640px)]:!py-2.5">
           <div className="flex items-center gap-3">
             <span className="whitespace-nowrap font-display text-[length:clamp(18px,5.7vw,22px)] font-extrabold tracking-[0.09em] md:text-[28px]">
               NO NAME <span className="text-red">THRIFT</span>
@@ -165,10 +165,10 @@ export default function App({ stock }) {
         </header>
 
         <main className="flex flex-1 flex-col justify-center py-5 [@media(max-height:640px)]:!py-2.5">
-          <div className="px-5 md:px-10">
-            <h1 className="font-display text-[min(2.625rem,11.2vw)] font-extrabold uppercase leading-[0.86] md:text-7xl md:[@media(max-height:640px)]:!text-5xl">
+          <div data-above-rail className="px-5 md:px-10">
+            <h1 className="[@media(max-height:500px)]:!text-2xl font-display text-[min(2.625rem,11.2vw)] font-extrabold uppercase leading-[0.86] md:text-7xl md:[@media(max-height:640px)]:!text-5xl">
               Limited pieces.
-              <span className="block text-red">No repeats.</span>
+              <span className="block text-red [@media(max-height:500px)]:ml-2 [@media(max-height:500px)]:inline">No repeats.</span>
             </h1>
             <p className="mt-3 type-label text-muted [@media(max-height:640px)]:hidden">One of one. Once it's gone, it's gone.</p>
           </div>
