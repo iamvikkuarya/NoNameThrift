@@ -11,3 +11,7 @@ photos-original/
 # local Cloudflare emulation (holds uploaded photos) and local secrets
 .wrangler/
 .dev.vars*
+
+# working notes, kept local
+_workflow/
+research/
