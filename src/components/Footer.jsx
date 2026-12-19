@@ -7,7 +7,7 @@ const STEPS = ['Find your piece', 'Add to cart', 'Pay online']
 
 const label = 'type-label text-paper-muted'
 const link =
-  'flex min-h-11 w-fit items-center text-left md:min-h-0 text-[15px] text-paper outline-none transition-colors hover:text-red focus-visible:ring-2 focus-visible:ring-red'
+  'flex min-h-11 w-fit items-center text-left md:min-h-0 text-sm text-paper outline-none transition-colors hover:text-red focus-visible:ring-2 focus-visible:ring-red'
 
 // buttons rather than #anchors: an anchor would add a history entry, and Back belongs to the product page
 function scrollToY(el) {
@@ -55,7 +55,7 @@ export function Footer() {
             {STEPS.map((s, i) => (
               <li key={s} className="flex items-baseline gap-4">
                 <span className="text-xs text-red">0{i + 1}</span>
-                <span className="font-display text-2xl font-bold uppercase leading-none">{s}</span>
+                <span className="text-sm">{s}</span>
               </li>
             ))}
           </ol>
@@ -95,9 +95,6 @@ export function Footer() {
       <div className={`mt-6 flex flex-col gap-2 md:flex-row md:justify-between ${label}`}>
         <span>© {new Date().getFullYear()} No Name Thrift</span>
         <span>Free pan-India shipping</span>
-        <button type="button" className="flex min-h-11 w-fit items-center uppercase outline-none md:min-h-0 hover:text-paper focus-visible:ring-2 focus-visible:ring-red" onClick={() => scrollToY()}>
-          Back to top ↑
-        </button>
       </div>
     </footer>
   )

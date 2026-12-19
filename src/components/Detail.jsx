@@ -5,6 +5,7 @@ import { ASPECT, Garment, Hook } from './Garment.jsx'
 import { tiltFor } from './Rest.jsx'
 import { byKeyboard } from '../input.js'
 import { AddToCart } from './CartButtons.jsx'
+import { InstagramPost } from './InstagramPost.jsx'
 
 // same soft shadow as on the rail and the grid, so nothing pops when a piece takes off or lands
 const SHADOW = { filter: 'drop-shadow(0 3px 6px rgb(10 10 10 / .16))' }
@@ -190,10 +191,11 @@ export function Detail({ id, piece, from, instant, swap, rest, onSwap, closing: 
 
   useEffect(() => {
     const onKey = (e) => {
-      if (closing.current) return
+      // the cart slides over this page and has its own keys
+      if (closing.current || document.querySelector('dialog[open]')) return
       if (e.key === 'Escape') close()
       if (e.key !== 'Tab') return
-      const f = [...dialog.current.querySelectorAll('a[href], button')]
+      const f = [...dialog.current.querySelectorAll('a[href], button, iframe')]
       const i = f.indexOf(document.activeElement)
       if (e.shiftKey && i <= 0) {
         e.preventDefault()
@@ -328,17 +330,14 @@ export function Detail({ id, piece, from, instant, swap, rest, onSwap, closing: 
 
         <div className="flex w-full flex-col gap-6 md:col-start-2">
         <motion.div style={{ opacity: info }} className="w-full">
-          <p className={label}>
-            <span className="mr-1 inline-block bg-red px-2 py-1 font-bold text-ink">{piece.code}</span> · one of one
-          </p>
-          <h2 id="piece-name" className="mt-3 text-balance font-display text-5xl font-extrabold uppercase leading-[0.88] md:text-6xl lg:text-7xl">
+          <h2 id="piece-name" className="text-balance font-display text-5xl font-extrabold uppercase leading-[0.88] md:text-6xl lg:text-7xl">
             {piece.name}
           </h2>
           <p className="mt-4 flex items-center gap-3 font-display text-4xl font-bold">
             <span className={piece.sold ? 'text-muted line-through decoration-2' : 'text-red'}>₹{piece.price.toLocaleString('en-IN')}</span>
             {piece.sold && <span className="bg-red px-3 py-1 text-2xl font-extrabold uppercase leading-none tracking-[0.06em] text-ink">Sold</span>}
           </p>
-          {piece.about && <p className="mt-4 max-w-md text-lg leading-snug text-muted">{piece.about}</p>}
+          {piece.about && <p className="mt-4 max-w-md text-sm">{piece.about}</p>}
           <dl className="mt-6 grid gap-2.5">
             {rows.map(([k, v]) => (
               <div key={k} className="grid grid-cols-[7rem_1fr] items-baseline">
@@ -357,7 +356,7 @@ export function Detail({ id, piece, from, instant, swap, rest, onSwap, closing: 
             <div className="mt-6 grid gap-4">
               <p className="text-sm text-muted">This one found a home. Every piece is one of one, so it won't be back.</p>
               <a href="https://www.instagram.com/noname.thrift04/" target="_blank" rel="noopener noreferrer" className={`${btn} border border-ink`}>
-                Follow for the next one <span aria-hidden="true">→</span>
+                Follow for the next one
               </a>
             </div>
           ) : (
@@ -365,11 +364,10 @@ export function Detail({ id, piece, from, instant, swap, rest, onSwap, closing: 
           )}
         </motion.div>
 
-        {piece.closeup && (
-          <motion.figure style={{ opacity: info }} className="relative aspect-square w-full overflow-hidden bg-ink md:aspect-[4/3]">
-            <img src={piece.closeup} alt={`${piece.name}, close-up of the fabric`} draggable={false} className="h-full w-full object-cover" />
-            <figcaption className="absolute bottom-4 left-4 type-label text-white">Up close</figcaption>
-          </motion.figure>
+        {piece.instagram && (
+          <motion.div style={{ opacity: info }} className="w-full">
+            <InstagramPost url={piece.instagram} name={piece.name} />
+          </motion.div>
         )}
         </div>
         </div>

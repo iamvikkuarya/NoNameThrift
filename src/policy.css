@@ -4,7 +4,7 @@
 @font-face { font-family: 'Poppins'; font-weight: 400; font-display: block; src: url('../node_modules/@fontsource/poppins/files/poppins-latin-400-normal.woff2') format('woff2'); }
 
 * { box-sizing: border-box; }
-body { margin: 0; background: #f3f3ef; color: #0a0a0a; font: 16px/1.6 'Poppins', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+body { margin: 0; background: #f3f3ef; color: #0a0a0a; font: 14px/1.6 'Poppins', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
 /* a column at least one screen tall, so the links sit at the bottom even under a short page */
 main { max-width: 40rem; min-height: 100vh; min-height: 100dvh; margin: 0 auto; padding: 20px 20px 0; display: flex; flex-direction: column; }
 /* margins point one way only: a flex column adds neighbouring margins together */
@@ -16,7 +16,7 @@ h1, h2, .brand { font-family: 'Big Shoulders Variable', sans-serif; font-weight:
 h1 { font-size: 48px; margin: 24px 0 0; }
 h2 { font-size: 24px; margin: 32px 0 0; }
 a { color: inherit; }
-.date { color: #5e5e5e; font-size: 13px; }
+.date { font-size: 14px; }
 /* still to be filled in by the owner */
 mark { background: #ffe27a; padding: 0 3px; }
 /* sticks to the bottom of the screen but keeps its own room, so it never covers the last lines,
@@ -29,28 +29,3 @@ nav a { display: inline-flex; align-items: center; min-height: 44px; }
   main > :not(nav) { animation: rise 450ms cubic-bezier(0.22, 1, 0.36, 1) both; }
 }
 @keyframes rise { from { opacity: 0; transform: translateY(24px); } }
-
-/* the cart */
-[hidden] { display: none !important; }
-.items { list-style: none; margin: 16px 0 0; padding: 0; }
-.items li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid rgb(10 10 10 / 0.12); }
-.items img { width: 64px; height: 72px; object-fit: contain; flex: none; }
-.items div { flex: 1; min-width: 0; display: grid; }
-.items span, .small { color: #5e5e5e; font-size: 13px; }
-.items .gone img { opacity: 0.35; }
-.items .gone span { color: #c4101d; }
-button { font: inherit; color: inherit; cursor: pointer; }
-.remove { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 1px solid rgb(10 10 10 / 0.2); background: #fff; }
-.remove:hover { border-color: #0a0a0a; background: #0a0a0a; color: #f3f3ef; }
-.total { display: flex; justify-content: space-between; align-items: baseline; }
-.total strong { font: 800 32px/1 'Big Shoulders Variable', sans-serif; }
-form { display: grid; gap: 16px; margin: 16px 0 0; }
-label { display: grid; gap: 6px; font-size: 13px; color: #5e5e5e; }
-/* 16px: anything smaller makes iPhone zoom the page when a box is tapped */
-input, textarea { width: 100%; min-height: 48px; padding: 10px 12px; border: 1px solid #0a0a0a; border-radius: 0; background: #fff; color: #0a0a0a; font: 16px/1.4 'Poppins', system-ui, sans-serif; }
-form p { margin: 0; }
-.pay { min-height: 48px; border: 0; background: #ff1e2d; text-transform: uppercase; letter-spacing: 0.08em; font-size: 13px; }
-.pay:disabled { opacity: 0.5; }
-#error { font-weight: 700; }
-/* a form this long: the links sit at its end, not over the boxes */
-main:has(form) nav { position: static; }

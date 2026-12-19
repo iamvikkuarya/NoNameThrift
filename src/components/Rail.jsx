@@ -795,8 +795,8 @@ export function Rail({ pieces, onReady, openCode, hiddenCodes, onOpen, geometry 
         ) : shown ? (
           <motion.div key={shown.code} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22 }} className="flex flex-wrap items-baseline justify-center gap-x-3 gap-y-1.5">
             <p className="basis-full font-display text-2xl font-extrabold uppercase leading-none [@media(max-height:500px)]:basis-auto">{shown.name}</p>
-            <p className="type-meta !text-sm text-muted">
-              {shown.code} · size {shown.size}
+            <p className="type-meta">
+              Size {shown.size}
             </p>
             <p className="font-display text-3xl font-extrabold leading-none">
               <span className={shown.sold ? 'text-muted line-through' : 'text-red'}>₹{shown.price.toLocaleString('en-IN')}</span>

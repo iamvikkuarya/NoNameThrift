@@ -4,6 +4,7 @@ import { accessAllows } from './access.js'
 import { ORDERS_TABLE, adminOrders, shopCheckout } from './checkout.js'
 import { configured } from './phonepe.js'
 import { BAD_PRICE, readPrice } from './price.js'
+import { BAD_POST, readPost } from './instagram.js'
 
 const SLOTS = ['front', 'back', 'side', 'closeup']
 const TEXT = ['name', 'size', 'condition', 'about', 'fabric', 'chest', 'length', 'fit', 'flaws']
@@ -47,6 +48,7 @@ function init(db) {
     await add('held_by', 'TEXT')
     await add('url', 'TEXT', 'orders')
     await add('token', 'TEXT', 'orders')
+    await add('instagram', 'TEXT')
   })().catch((e) => {
     ready = null
     throw e
@@ -69,6 +71,7 @@ const forShop = (r) => ({
   fits: [r.chest && `Chest ${r.chest} in`, r.length && `length ${r.length} in`, r.fit].filter(Boolean).join(' · ') || null,
   flaws: r.flaws || null,
   front: fresh(r.front), back: fresh(r.back), side: r.side, closeup: r.closeup,
+  instagram: r.instagram || null,
   hero: r.rail_position != null,
   sold: r.status === 'sold',
   held: r.status === 'live' && r.held_until > Date.now(),
@@ -158,6 +161,10 @@ async function admin(request, env, path) {
     const body = await request.json()
     const set = {}
     for (const k of TEXT) if (k in body) set[k] = String(body[k] ?? '').slice(0, 2000)
+    if ('instagram' in body) {
+      set.instagram = readPost(body.instagram)
+      if (set.instagram === undefined) return fail(400, BAD_POST)
+    }
     if ('for_rail' in body) set.for_rail = body.for_rail ? 1 : 0
     if ('price' in body) {
       set.price = readPrice(body.price)

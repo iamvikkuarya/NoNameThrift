@@ -4,6 +4,7 @@ import { Rest } from './components/Rest.jsx'
 import { Detail } from './components/Detail.jsx'
 import { Footer } from './components/Footer.jsx'
 import { CartLink } from './components/CartButtons.jsx'
+import { CartDrawer } from './components/CartDrawer.jsx'
 
 // iOS animates its own back/forward swipe: by the time we hear about it, the other
 // page is already on screen, so playing our animation on top of it looks broken.
@@ -16,7 +17,7 @@ const NONE = []
 // would only land on the same shop again: that one is passed straight through. (Stepping back
 // while the page was still loading left iPhone Safari blank.)
 history.scrollRestoration = 'manual'
-let leftover = !!(history.state?.piece || history.state?.leftover)
+let leftover = !!(history.state?.piece || history.state?.cart || history.state?.leftover)
 if (leftover) history.replaceState({ leftover: true }, '')
 addEventListener('popstate', (e) => {
   if (!leftover || e.state?.leftover || e.state?.piece) return
@@ -165,7 +166,7 @@ export default function App({ stock }) {
         </header>
 
         <main className="flex flex-1 flex-col justify-center py-5 [@media(max-height:640px)]:!py-2.5">
-          <div data-above-rail className="px-5 md:px-10">
+          <div data-above-rail className="px-5 text-center md:px-10">
             <h1 className="[@media(max-height:500px)]:!text-2xl font-display text-[min(2.625rem,11.2vw)] font-extrabold uppercase leading-[0.86] md:text-7xl md:[@media(max-height:640px)]:!text-5xl">
               Limited pieces.
               <span className="block text-red [@media(max-height:500px)]:ml-2 [@media(max-height:500px)]:inline">No repeats.</span>
@@ -213,6 +214,8 @@ export default function App({ stock }) {
           onClosed={closed}
         />
       ))}
+
+      <CartDrawer />
     </>
   )
 }

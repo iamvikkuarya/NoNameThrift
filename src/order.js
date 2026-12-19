@@ -24,7 +24,7 @@ async function check(tries) {
     if (tries > 0) return setTimeout(check, 3000, tries - 1)
     return show("Couldn't check", "Refresh in a minute. Don't pay again until you've checked with us.")
   }
-  document.getElementById('detail').textContent = `${order.items.map((i) => `${i.name} (${i.code})`).join(', ')} · ₹${order.amount.toLocaleString('en-IN')} · Order ${id}`
+  document.getElementById('detail').textContent = `${order.items.map((i) => i.name).join(', ')} · ₹${order.amount.toLocaleString('en-IN')} · Order ${id}`
   // left the payment page without paying: the way back to it
   if (order.payUrl) {
     const a = Object.assign(document.createElement('a'), { href: order.payUrl, textContent: 'Not paid yet? Finish paying' })

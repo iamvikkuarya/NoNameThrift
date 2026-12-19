@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from './api.js'
 import { Button, Problem, Screen } from './ui.jsx'
 import { BAD_PRICE, readPrice } from '../../worker/price.js'
+import { BAD_POST, readPost } from '../../worker/instagram.js'
 
-const FIELDS = ['name', 'price', 'size', 'condition', 'chest', 'length', 'fit', 'fabric', 'about', 'flaws']
+const FIELDS = ['name', 'price', 'size', 'condition', 'chest', 'length', 'fit', 'fabric', 'about', 'flaws', 'instagram']
 const input = 'mt-1 w-full rounded-lg border border-neutral-300 bg-white px-3 text-base'
 
 export function Details({ piece, patch }) {
@@ -15,9 +16,10 @@ export function Details({ piece, patch }) {
   const queue = useRef(Promise.resolve(true))
   const draft = piece.status === 'draft'
   const badPrice = readPrice(f.price) === undefined
+  const badPost = readPost(f.instagram) === undefined
 
   // Only what was changed here is sent, so another admin's edits to the other fields survive.
-  // A price that isn't a number stays behind, so it can't hold the other fields back.
+  // A price that isn't a number, or half a link, stays behind, so it can't hold the other fields back.
   const changed = () => FIELDS.filter((k) => latest.current[k] !== saved.current[k])
   const dirty = () => changed().length > 0
 
@@ -39,7 +41,8 @@ export function Details({ piece, patch }) {
   // one save at a time, so an older one can't land after a newer one
   const save = () =>
     (queue.current = queue.current.then(async () => {
-      const keys = changed().filter((k) => k !== 'price' || readPrice(latest.current.price) !== undefined)
+      const readers = { price: readPrice, instagram: readPost }
+      const keys = changed().filter((k) => readers[k]?.(latest.current[k]) !== undefined || !readers[k])
       if (!keys.length) return true
       const sent = Object.fromEntries(keys.map((k) => [k, latest.current[k]]))
       try {
@@ -83,6 +86,7 @@ export function Details({ piece, patch }) {
       footer={
         <Button disabled={busy} onClick={async () => {
           if (badPrice) return setError(BAD_PRICE)
+          if (badPost) return setError(BAD_POST)
           setBusy(true)
           if (await save()) location.hash = `#/${piece.code}/review`
           else setBusy(false)
@@ -120,6 +124,7 @@ export function Details({ piece, patch }) {
       <label className="text-sm">Fabric<input {...field('fabric')} className={`${input} h-12`} placeholder="Waxed cotton" /></label>
       <label className="text-sm">About<textarea {...field('about')} rows="3" className={`${input} py-2`} placeholder="One or two lines about the jacket" /></label>
       <label className="text-sm">Flaws<textarea {...field('flaws')} rows="3" className={`${input} py-2`} placeholder="Light fading on left cuff" /></label>
+      <label className="text-sm">Instagram post link<input {...field('instagram')} type="url" inputMode="url" className={`${input} h-12`} placeholder="https://www.instagram.com/p/…" aria-invalid={badPost} />{badPost && <span className="mt-1 block text-xs text-red-700">{BAD_POST}</span>}</label>
     </Screen>
   )
 }

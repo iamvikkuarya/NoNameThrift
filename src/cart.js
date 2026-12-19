@@ -41,6 +41,9 @@ export function buyerToken() {
   }
 }
 
+// the cart panel listens for this
+export const openCart = () => dispatchEvent(new Event('nnt-open-cart'))
+
 export const addToCart = (code) => save([...parseCart(), code])
 export const removeFromCart = (...codes) => save(parseCart().filter((c) => !codes.includes(c)))
 

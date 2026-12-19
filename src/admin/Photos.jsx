@@ -6,7 +6,6 @@ const SLOTS = [
   ['front', 'Front'],
   ['back', 'Back'],
   ['side', 'Side'],
-  ['closeup', 'Close-up'],
 ]
 
 export function Photos({ piece, patch }) {
@@ -19,7 +18,6 @@ export function Photos({ piece, patch }) {
   // cutouts from an earlier visit that haven't been aligned yet
   useEffect(() => {
     for (const [slot] of SLOTS) {
-      if (slot === 'closeup') continue
       api.photo(piece.code, slot, 'cut').then((b) => {
         if (!b) return
         set(slot, 'ready')
@@ -35,12 +33,9 @@ export function Photos({ piece, patch }) {
     setError('')
     set(slot, 'working')
     try {
-      const res = await api.upload(piece.code, slot, await shrink(file))
-      if (slot === 'closeup') patch(res)
-      else {
-        const b = await api.photo(piece.code, slot, 'cut')
-        setThumbs((t) => ({ ...t, [slot]: URL.createObjectURL(b) }))
-      }
+      await api.upload(piece.code, slot, await shrink(file))
+      const b = await api.photo(piece.code, slot, 'cut')
+      setThumbs((t) => ({ ...t, [slot]: URL.createObjectURL(b) }))
       set(slot, 'ready')
     } catch (e) {
       set(slot, null)
@@ -77,7 +72,7 @@ export function Photos({ piece, patch }) {
   const working = Object.values(state).includes('working')
   const has = (slot) => !!piece[slot] || state[slot] === 'ready'
   const need = SLOTS.find(([s]) => required.includes(s) && !has(s))
-  const fresh = SLOTS.some(([s]) => s !== 'closeup' && state[s] === 'ready')
+  const fresh = SLOTS.some(([s]) => state[s] === 'ready')
   return (
     <Screen title="Photos" width="md" back={`#/${piece.code}/review`} right={piece.code}
       footer={
@@ -99,7 +94,7 @@ export function Photos({ piece, patch }) {
       <Problem>{error}</Problem>
       <div className="grid gap-3 md:grid-cols-2 md:gap-4">
       {SLOTS.map(([slot, label]) => {
-        const hint = required.includes(slot) ? 'Required' : slot === 'closeup' ? 'Optional, background kept' : 'Optional'
+        const hint = required.includes(slot) ? 'Required' : 'Optional'
         const thumb = thumbs[slot] || src(piece[slot])
         return (
           <label key={slot} className="flex cursor-pointer items-center gap-3 rounded-xl border border-neutral-200 p-2 hover:bg-neutral-50 focus-within:ring-2 focus-within:ring-neutral-900">
@@ -113,13 +108,13 @@ export function Photos({ piece, patch }) {
             <span className="flex-1">
               <span className="block text-sm">{label}</span>
               <span className="block text-xs text-neutral-500">
-                {state[slot] === 'working' ? 'Uploading and processing…' : state[slot] === 'ready' && slot !== 'closeup' ? 'New photo, not saved to the jacket yet. Continue to finish it.' : has(slot) ? 'Done. Tap to replace.' : hint}
+                {state[slot] === 'working' ? 'Uploading and processing…' : state[slot] === 'ready' ? 'New photo, not saved to the jacket yet. Continue to finish it.' : has(slot) ? 'Done. Tap to replace.' : hint}
               </span>
             </span>
             {thumb && state[slot] !== 'working' && (
               <button type="button" onClick={(e) => { e.preventDefault(); setViewing([slot, label, thumb]) }} className="h-11 flex-none rounded-lg px-2 text-xs font-medium underline hover:bg-neutral-100">View</button>
             )}
-            {state[slot] === 'ready' && slot !== 'closeup' && (
+            {state[slot] === 'ready' && (
               <button type="button" onClick={(e) => discard(e, slot)} className="h-11 flex-none rounded-lg px-2 text-xs text-red-700 hover:bg-red-50">Discard</button>
             )}
             <input type="file" accept="image/*" data-slot={slot} className="sr-only" disabled={state[slot] === 'working'} onChange={(e) => pick(slot, e.target)} />
@@ -144,7 +139,6 @@ function Viewer({ code, slot, label, url, onClose }) {
   const [view, setView] = useState('cutout')
   const [original, setOriginal] = useState(null)
   const [zoom, setZoom] = useState(false)
-  const cut = slot !== 'closeup' // the close-up keeps its background
   const spot = useRef(null) // where the photo was tapped, as a share of its width and height
 
   // zoom into the tapped spot, not the top left corner
@@ -172,7 +166,6 @@ function Viewer({ code, slot, label, url, onClose }) {
     dialog.current.showModal()
   }, [])
   useEffect(() => {
-    if (!cut) return
     let gone = false
     let made
     api.photo(code, slot, 'orig').then((b) => {
@@ -182,7 +175,7 @@ function Viewer({ code, slot, label, url, onClose }) {
       gone = true
       if (made) URL.revokeObjectURL(made)
     }
-  }, [code, slot, cut])
+  }, [code, slot])
 
   const tabs = [['cutout', 'Cutout'], ['dark', 'On black'], ...(original ? [['original', 'Original']] : [])]
   return (
@@ -191,8 +184,8 @@ function Viewer({ code, slot, label, url, onClose }) {
         <h2 className="text-base font-medium">{label}</h2>
         <button type="button" onClick={() => dialog.current.close()} className="h-11 rounded-lg bg-neutral-900 px-4 text-sm font-medium text-white">Close</button>
       </div>
-      {cut && <Tabs value={view} onChange={setView} items={tabs} />}
-      <div data-scroll className={`min-h-0 flex-1 overflow-auto rounded-xl border border-neutral-200 ${BACKDROPS[cut ? view : 'original']}`}>
+      <Tabs value={view} onChange={setView} items={tabs} />
+      <div data-scroll className={`min-h-0 flex-1 overflow-auto rounded-xl border border-neutral-200 ${BACKDROPS[view]}`}>
         <img
           src={view === 'original' && original ? original : url}
           alt={`${label} photo`}

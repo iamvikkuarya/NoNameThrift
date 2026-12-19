@@ -43,8 +43,7 @@ export function Rest({ pieces, hiddenCodes, onOpen, geometry }) {
       <div>
         <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
           <div>
-            <p className="type-label text-muted">Off the rail</p>
-            <h2 id="rest-title" className="mt-2 font-display text-5xl font-extrabold uppercase leading-[0.88] md:text-7xl">
+            <h2 id="rest-title" className="font-display text-5xl font-extrabold uppercase leading-[0.88] md:text-7xl">
               The rest<span className="text-red">.</span>
             </h2>
           </div>
@@ -66,7 +65,7 @@ export function Rest({ pieces, hiddenCodes, onOpen, geometry }) {
         <ul className="mt-10 grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-3 md:gap-x-8 md:gap-y-14 lg:grid-cols-4">
           {/* filtered-out pieces are only hidden: removing them would reload their photos on the way back */}
           {pieces.map((p) => (
-            <li key={p.code} hidden={filter != null && p.size !== filter} className="relative self-start">
+            <li key={p.code} hidden={filter != null && p.size !== filter} className="flex flex-col">
               <button
                 type="button"
                 data-rest={p.code}
@@ -78,7 +77,7 @@ export function Rest({ pieces, hiddenCodes, onOpen, geometry }) {
                 }}
                 className="group block w-full cursor-pointer text-left outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-4 focus-visible:ring-offset-paper"
               >
-                <span data-box className="relative block aspect-[9/10]">
+                <span data-box className="relative mx-auto block aspect-[9/10] w-3/4">
                   {p.sold && <span className="absolute right-0 top-1 z-10 bg-red px-2 py-1 type-label text-ink">Sold</span>}
                   <span
                     data-art
@@ -89,14 +88,17 @@ export function Rest({ pieces, hiddenCodes, onOpen, geometry }) {
                   </span>
                 </span>
                 <span className="mt-3 block font-display text-lg font-extrabold uppercase leading-none md:text-xl">{p.name}</span>
-                <span className="mt-1.5 block type-meta !text-[13px] text-muted">
-                  {p.code} · size {p.size}
-                </span>
-                <span className={`mt-2 block font-display text-2xl font-extrabold leading-none md:text-3xl ${p.sold ? 'text-muted line-through' : 'text-red'}`}>
+              </button>
+              {/* pinned to the bottom, so a row's buttons line up whether a name takes one line or two */}
+              <div className="mt-auto grid grid-cols-[1fr_auto] items-center gap-x-1 pt-0.5">
+                <span className={`font-display text-xl font-extrabold leading-none md:row-span-2 md:text-3xl ${p.sold ? 'line-through' : 'text-red'}`}>
                   ₹{p.price.toLocaleString('en-IN')}
                 </span>
-              </button>
-              {!p.sold && <CardCart piece={p} />}
+                <span className="justify-self-end type-meta !leading-tight">Size {p.size}</span>
+                <div className="col-span-2 mt-1 justify-self-end md:col-span-1 md:col-start-2 md:mt-0.5">
+                  <CardCart piece={p} />
+                </div>
+              </div>
             </li>
           ))}
         </ul>
