@@ -385,7 +385,8 @@ export function BareRail({ children }) {
             <div
               key={i}
               aria-hidden="true"
-              className="absolute"
+              // its box is far taller than the hanger and reaches over the button below
+              className="pointer-events-none absolute"
               style={{
                 left: x - w / 2,
                 top: hookY(x, size) - h * HOOK_Y,
