@@ -145,7 +145,7 @@ function Inventory({ pieces, reload }) {
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:gap-4">
       <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or code" aria-label="Search pieces"
         className="h-11 rounded-lg border border-neutral-300 px-3 text-base md:w-80" />
-      <Tabs value={tab} onChange={setTab} items={[['live', `Live ${count('live') + count('sold')}`], ['draft', `Drafts ${count('draft')}`], ['sold', `Sold ${count('sold') + count('removed')}`]]} />
+      <Tabs value={tab} onChange={setTab} items={[['live', `Live ${count('live') + count('sold')}`], ['draft', `Drafts ${count('draft')}`], ['sold', `Sold & removed ${count('sold') + count('removed')}`]]} />
       </div>
       <Problem>{error}</Problem>
       {tab === 'live' && shown.length > 0 && (

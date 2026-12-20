@@ -22,6 +22,8 @@ export function Review({ piece, pieces, patch, reload }) {
       if (then) location.hash = then
     } catch (e) {
       setError(e.message)
+      // it may have been refused because the piece changed, so show how it stands now
+      await reload().catch(() => {})
     }
     setBusy(false)
   }
@@ -98,6 +100,11 @@ export function Review({ piece, pieces, patch, reload }) {
             </>
           )}
         </div>
+      )}
+      {piece.status === 'live' && (
+        <button type="button" disabled={busy} onClick={() => confirm(`Remove ${code} from the site without marking it sold? Customers won't see it any more.`) && run(() => api.status(code, { status: 'removed' }), '#/')} className="mt-auto h-11 text-sm text-red-700">
+          Remove from site
+        </button>
       )}
       {piece.status === 'draft' && (
         <button type="button" disabled={busy} onClick={() => confirm(`Delete ${code} and its photos? This can't be undone.`) && run(() => api.remove(code), '#/')} className="mt-auto h-11 text-sm text-red-700">

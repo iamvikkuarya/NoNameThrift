@@ -1,7 +1,7 @@
 // API for the shop and for /admin.html. Jacket details live in D1, photos in R2:
 // PHOTOS is what customers see, PRIVATE holds raw uploads and unfinished cutouts.
 import { accessAllows } from './access.js'
-import { ORDERS_TABLE, adminOrders, shopCheckout } from './checkout.js'
+import { ORDERS_TABLE, adminOrders, settle, shopCheckout } from './checkout.js'
 import { configured } from './phonepe.js'
 import { BAD_PRICE, readPrice } from './price.js'
 import { BAD_POST, readPost } from './instagram.js'
@@ -126,6 +126,29 @@ function missing(row, rail = false) {
   return m
 }
 
+const PAYING = 'Someone is paying for it right now. Try again in a few minutes.'
+
+// Before an admin takes a live piece off sale: a payment we never heard back about may have gone
+// through, so ask. Returns the refusal, or nothing when it is safe to carry on.
+async function checkPayment(env, row) {
+  if (row.status !== 'live' || !row.held_by || !configured(env)) return
+  const order = await env.DB.prepare('SELECT * FROM orders WHERE id = ?').bind(row.held_by).first()
+  if (!order?.url) return
+  let state
+  try {
+    state = await settle(env, order)
+  } catch (e) {
+    console.error(e.message)
+    // PhonePe doesn't know the order, so nothing was paid. Any other failure leaves it unknown
+    if (e.status !== 404) {
+      // PhonePe being busy or unreachable passes; a rejected key or a wrong amount doesn't
+      const passing = e.status >= 500 || e.status === 429 || ['TypeError', 'TimeoutError', 'AbortError'].includes(e.name)
+      return fail(502, passing ? "Couldn't check its payment just now. Try again in a minute." : "Couldn't check its payment. Look up the order in the PhonePe dashboard.")
+    }
+  }
+  if (state === 'paid') return fail(409, 'It has just been paid for. Check Orders.')
+}
+
 async function admin(request, env, path) {
   const db = env.DB
   const method = request.method
@@ -198,10 +221,20 @@ async function admin(request, env, path) {
     if (status === 'sold') {
       // stays on the site (and on its rail spot) with a Sold mark, until it is removed
       if (row.status !== 'live') return fail(400, 'Only a live jacket can be marked sold.')
-      await db.prepare("UPDATE pieces SET status = 'sold', held_by = NULL, held_until = NULL WHERE num = ?").bind(num).run()
+      const unpaid = await checkPayment(env, row)
+      if (unpaid) return unpaid
+      const marked = await db.prepare(`UPDATE pieces SET status = 'sold', held_by = NULL, held_until = NULL
+        WHERE num = ? AND status = 'live' AND (held_until IS NULL OR held_until <= ?)`).bind(num, Date.now()).run()
+      if (!marked.meta.changes) return fail(400, PAYING)
     } else if (status === 'removed') {
-      if (row.status !== 'sold') return fail(400, 'Mark it sold first.')
-      await db.prepare("UPDATE pieces SET status = 'removed', rail_position = NULL, for_rail = 0, held_by = NULL, held_until = NULL WHERE num = ?").bind(num).run()
+      if (row.status !== 'sold' && row.status !== 'live') return fail(400, 'Only a live or sold jacket can be removed.')
+      const unpaid = await checkPayment(env, row)
+      if (unpaid) return unpaid
+      // pulling it mid-payment would leave a buyer paying for a piece that is gone. Checked in the
+      // same statement as the change, so a payment can't start in between
+      const gone = await db.prepare(`UPDATE pieces SET status = 'removed', rail_position = NULL, for_rail = 0, held_by = NULL, held_until = NULL
+        WHERE num = ? AND (status = 'sold' OR (status = 'live' AND (held_until IS NULL OR held_until <= ?)))`).bind(num, Date.now()).run()
+      if (!gone.meta.changes) return fail(400, PAYING)
     } else {
       if (rail && status !== 'live' && row.status !== 'live') return fail(400, 'Only a live jacket can go on the rail.')
       if (rail !== undefined) await setRail(db, row, rail, replace)
