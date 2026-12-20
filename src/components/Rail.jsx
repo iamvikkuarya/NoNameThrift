@@ -369,41 +369,67 @@ export function EmptyRail() {
 // Nothing to hang: the rod with a few bare hangers on it, and the message where the jackets would be.
 const BARE_TILT = [-5, 3, -1.5, 4, -3]
 
+// Pushed on from the right and left swinging, exactly like a jacket.
+function BareHanger({ index, x, w, size, sim, reduced }) {
+  const h = Math.round(w / ASPECT)
+  const still = reduced || document.hidden
+  // how far it still is from its place
+  const enter = useMotionValue(still ? 0 : size.vw)
+  const swing = useMotionValue(0)
+  const geo = useRef()
+  geo.current = { x, size, h }
+  const left = useTransform(() => geo.current.x + enter.get() - w / 2)
+  const top = useTransform(() => hookY(geo.current.x + enter.get(), geo.current.size) - geo.current.h * HOOK_Y)
+  const rotate = useTransform(() => BARE_TILT[index] + swing.get())
+  // a resize moves it without any motion value changing
+  useLayoutEffect(() => {
+    left.set(x + enter.get() - w / 2)
+    top.set(hookY(x + enter.get(), size) - h * HOOK_Y)
+  }, [x, w, h, size, enter, left, top])
+  useLayoutEffect(() => sim.attach(index, swing), [sim, index, swing])
+  useEffect(() => {
+    if (still) return enter.jump(0)
+    const delay = index * ENTER.stagger
+    enter.jump(Math.max(0, geo.current.size.vw - (geo.current.x - w / 2)))
+    const run = animate(enter, 0, { duration: ENTER.duration, delay, ease: ENTER.ease })
+    sim.kick(index, ENTER.lag, delay + 0.05)
+    sim.kick(index, ENTER.stop, delay + ENTER.duration * 0.42)
+    return () => run.stop()
+  }, [still]) // eslint-disable-line
+
+  return (
+    <motion.div
+      aria-hidden="true"
+      // its box is far taller than the hanger and reaches over the button below
+      className="pointer-events-none absolute"
+      style={{ left, top, rotate, width: w, height: h, originX: 0.5, originY: HOOK_Y }}
+    >
+      <Hook onRod />
+      <svg viewBox="0 0 900 1000" className="absolute inset-0 h-full w-full overflow-visible" fill="none" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M450 112 L118 318 Q70 352 128 352 H772 Q830 352 782 318 Z" stroke="#888888" strokeWidth="12" />
+        <path d="M450 112 L118 318 Q70 352 128 352 H772 Q830 352 782 318 Z" stroke="#d6d6d6" strokeWidth="4" transform="translate(-1.5 -1.5)" />
+      </svg>
+    </motion.div>
+  )
+}
+
 export function BareRail({ children }) {
   const size = useSizes(8)
+  const reduced = useReducedMotion()
+  const [sim] = useState(createSim)
+  useEffect(() => () => sim.stop(), [sim])
+  useLayoutEffect(() => sim.enable(!reduced), [sim, reduced])
   const n = size.phone ? 3 : 5
   const w = Math.round(size.phone ? Math.min(size.w * 0.45, 120) : Math.min(size.w * 0.62, 180))
-  const h = Math.round(w / ASPECT)
   const gap = Math.min(w * 1.2, (size.vw - 40 - w) / (n - 1))
   return (
-    <section aria-label="Pieces on the rail">
-      <div className="relative" style={{ height: size.top + size.sag + Math.round(h * 0.38) }}>
+    // as tall as the loading rail, so the heading doesn't move when it takes over
+    <section aria-label="Pieces on the rail" style={{ minHeight: railHeight(size) + 56 }}>
+      <div className="relative" style={{ height: size.top + size.sag + Math.round((w / ASPECT) * 0.38) }}>
         <Rod size={size} />
-        {Array.from({ length: n }, (_, i) => {
-          const x = size.vw / 2 + (i - (n - 1) / 2) * gap
-          return (
-            <div
-              key={i}
-              aria-hidden="true"
-              // its box is far taller than the hanger and reaches over the button below
-              className="pointer-events-none absolute"
-              style={{
-                left: x - w / 2,
-                top: hookY(x, size) - h * HOOK_Y,
-                width: w,
-                height: h,
-                transformOrigin: `50% ${HOOK_Y * 100}%`,
-                rotate: `${BARE_TILT[i]}deg`,
-              }}
-            >
-              <Hook onRod />
-              <svg viewBox="0 0 900 1000" className="absolute inset-0 h-full w-full overflow-visible" fill="none" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M450 112 L118 318 Q70 352 128 352 H772 Q830 352 782 318 Z" stroke="#888888" strokeWidth="12" />
-                <path d="M450 112 L118 318 Q70 352 128 352 H772 Q830 352 782 318 Z" stroke="#d6d6d6" strokeWidth="4" transform="translate(-1.5 -1.5)" />
-              </svg>
-            </div>
-          )
-        })}
+        {Array.from({ length: n }, (_, i) => (
+          <BareHanger key={i} index={i} x={size.vw / 2 + (i - (n - 1) / 2) * gap} w={w} size={size} sim={sim} reduced={reduced} />
+        ))}
       </div>
       <div className="flex flex-col items-center px-6 pt-5 text-center [@media(max-height:640px)]:!pt-2">{children}</div>
     </section>
