@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { EmptyRail, Rail } from './components/Rail.jsx'
+import { BareRail, EmptyRail, Rail } from './components/Rail.jsx'
 import { Rest } from './components/Rest.jsx'
 import { Detail } from './components/Detail.jsx'
 import { Footer } from './components/Footer.jsx'
@@ -11,6 +11,7 @@ import { CartDrawer } from './components/CartDrawer.jsx'
 const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 
 const NONE = []
+const INSTAGRAM = 'https://www.instagram.com/noname.thrift04/'
 
 // After a reload nothing is open, and the browser must not jump the page to where it was
 // scrolled before. A piece that was open leaves its history entry behind, so the first Back
@@ -154,7 +155,7 @@ export default function App({ stock }) {
           <div className="flex items-center gap-2 md:gap-3">
           <CartLink />
           <a
-            href="https://www.instagram.com/noname.thrift04/"
+            href={INSTAGRAM}
             target="_blank"
             rel="noopener noreferrer"
             className="relative inline-flex h-9 items-center gap-1.5 bg-ink px-3 text-[10px] font-semibold uppercase tracking-[0.08em] text-paper outline-none transition duration-200 before:absolute before:-inset-1 hover:bg-red hover:text-ink focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 active:scale-[0.96] md:h-11 md:px-4 md:text-[13px]"
@@ -179,9 +180,21 @@ export default function App({ stock }) {
             ) : pieces.length > 0 ? (
               <Rail pieces={pieces} onReady={onRailReady} openCode={open?.piece.code} hiddenCodes={views.map((v) => v.piece.code)} onOpen={openPiece} geometry={railGeometry} />
             ) : (
-              <p className="px-5 type-label text-muted md:px-10">
-                {rest.length > 0 ? 'Nothing on the rail right now · scroll for the rest' : 'Nothing on the rail right now · new pieces soon'}
-              </p>
+              <BareRail>
+                <p className="type-label font-semibold">{rest.length > 0 ? 'The rail is empty right now.' : 'The next drop is on its way.'}</p>
+                <p className="mt-1 type-label text-muted">{rest.length > 0 ? 'Scroll for the rest.' : 'New pieces show up on Instagram first.'}</p>
+                {rest.length === 0 && (
+                  <a
+                    href={INSTAGRAM}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-4 inline-flex h-11 items-center gap-2 bg-red px-5 text-[13px] font-semibold uppercase tracking-[0.08em] text-ink outline-none transition duration-200 hover:bg-ink hover:text-paper focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 active:scale-[0.96] [@media(max-height:640px)]:mt-2"
+                  >
+                    <InstagramGlyph />
+                    Follow for drops
+                  </a>
+                )}
+              </BareRail>
             )}
           </div>
         </main>

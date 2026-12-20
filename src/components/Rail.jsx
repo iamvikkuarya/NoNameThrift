@@ -366,6 +366,49 @@ export function EmptyRail() {
   )
 }
 
+// Nothing to hang: the rod with a few bare hangers on it, and the message where the jackets would be.
+const BARE_TILT = [-5, 3, -1.5, 4, -3]
+
+export function BareRail({ children }) {
+  const size = useSizes(8)
+  const n = size.phone ? 3 : 5
+  const w = Math.round(size.phone ? Math.min(size.w * 0.45, 120) : Math.min(size.w * 0.62, 180))
+  const h = Math.round(w / ASPECT)
+  const gap = Math.min(w * 1.2, (size.vw - 40 - w) / (n - 1))
+  return (
+    <section aria-label="Pieces on the rail">
+      <div className="relative" style={{ height: size.top + size.sag + Math.round(h * 0.38) }}>
+        <Rod size={size} />
+        {Array.from({ length: n }, (_, i) => {
+          const x = size.vw / 2 + (i - (n - 1) / 2) * gap
+          return (
+            <div
+              key={i}
+              aria-hidden="true"
+              className="absolute"
+              style={{
+                left: x - w / 2,
+                top: hookY(x, size) - h * HOOK_Y,
+                width: w,
+                height: h,
+                transformOrigin: `50% ${HOOK_Y * 100}%`,
+                rotate: `${BARE_TILT[i]}deg`,
+              }}
+            >
+              <Hook onRod />
+              <svg viewBox="0 0 900 1000" className="absolute inset-0 h-full w-full overflow-visible" fill="none" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M450 112 L118 318 Q70 352 128 352 H772 Q830 352 782 318 Z" stroke="#888888" strokeWidth="12" />
+                <path d="M450 112 L118 318 Q70 352 128 352 H772 Q830 352 782 318 Z" stroke="#d6d6d6" strokeWidth="4" transform="translate(-1.5 -1.5)" />
+              </svg>
+            </div>
+          )
+        })}
+      </div>
+      <div className="flex flex-col items-center px-6 pt-5 text-center [@media(max-height:640px)]:!pt-2">{children}</div>
+    </section>
+  )
+}
+
 // On a phone the clothes must not scroll natively: their height on the curved rod is
 // computed in JS, which runs a frame behind a swipe, and the hooks would bob off the rod.
 // So the list is pinned and moved by the same value as the heights, and the native
