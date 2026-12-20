@@ -5,8 +5,16 @@
   "compatibility_date": "2026-06-01",
   "assets": { "not_found_handling": "single-page-application", "run_worker_first": ["/api/*", "/media/*"] },
   "d1_databases": [
-    { "binding": "DB", "database_name": "no-name-thrift", "database_id": "00000000-0000-0000-0000-000000000000" }
+    { "binding": "DB", "database_name": "no-name-thrift", "database_id": "9c25ca3e-858c-4a82-9074-8f99a3691da2" }
   ],
+  // the live site. Admin login is the same Access app and email list as preview.
+  "routes": [{ "pattern": "nonamethrift.in", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": {
+    "TEAM_DOMAIN": "https://billowing-night-e164.cloudflareaccess.com",
+    "POLICY_AUD": "d7c39806dcd3ff4e5c6b3c055e6098834bc358b8b03d35da2ebac18fe24b8ace"
+  },
   "r2_buckets": [
     // what customers see
     { "binding": "PHOTOS", "bucket_name": "no-name-thrift-photos" },
@@ -22,6 +30,9 @@
     // Build with CLOUDFLARE_ENV=preview, then `wrangler deploy`.
     "preview": {
       "name": "no-name-thrift-preview",
+      // routes and workers_dev are inherited from above: keep preview on workers.dev only
+      "routes": [],
+      "workers_dev": true,
       "ratelimits": [{ "name": "CHECKOUT_LIMIT", "namespace_id": "1002", "simple": { "limit": 20, "period": 60 } }],
       // admin login is Cloudflare Access (email code). Neither value is secret; the allowed emails live in Cloudflare.
       "vars": {
