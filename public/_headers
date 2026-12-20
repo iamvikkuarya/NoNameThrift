@@ -8,3 +8,7 @@
 /*
   X-Frame-Options: DENY
   Content-Security-Policy: frame-ancestors 'none'
+
+# the preview link must not show up in search
+https://:worker.:account.workers.dev/*
+  X-Robots-Tag: noindex
