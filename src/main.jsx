@@ -40,8 +40,10 @@ function Offline() {
   )
 }
 
-// the request starts right away, but the headline and the rod don't wait for it
+// the request starts right away
 const request = loadStock()
+let early
+request.then((stock) => (early = stock))
 
 // Text drawn before its font arrives shows in a system font and then jumps. Wait for the
 // fonts (they are preloaded), but never more than a couple of seconds. ₹ is in its own file.
@@ -53,14 +55,18 @@ const fonts = Promise.race([
 ])
 
 function Root() {
-  const [stock, setStock] = useState() // undefined: still loading, null: failed
+  const [stock, setStock] = useState(() => early) // undefined: still loading, null: failed
   useEffect(() => {
     request.then(setStock)
   }, [])
   return stock === null ? <Offline /> : <App stock={stock} />
 }
 
-fonts.then(() =>
+// A quick answer is waited for, so the shop is drawn once and nothing swaps in front of you.
+// A slow one gets the headline and the bare rod while it loads.
+const soon = Promise.race([request, new Promise((ok) => setTimeout(ok, 1500))])
+
+Promise.all([fonts, soon]).then(() =>
   createRoot(document.getElementById('root')).render(
     <StrictMode>
       <Root />

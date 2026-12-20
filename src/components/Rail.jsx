@@ -360,7 +360,10 @@ export function EmptyRail() {
         <Rod size={size} />
       </div>
       <div className="flex min-h-14 flex-col items-center px-6 text-center">
-        <p className="animate-pulse pt-2 type-label text-muted motion-reduce:animate-none">Bringing out the rail…</p>
+        {/* only said when it is taking a while */}
+        <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.5 }} className="pt-2 type-label text-muted">
+          Bringing out the rail…
+        </motion.p>
       </div>
     </section>
   )
@@ -372,7 +375,8 @@ const BARE_TILT = [-5, 3, -1.5, 4, -3]
 // Pushed on from the right and left swinging, exactly like a jacket.
 function BareHanger({ index, x, w, size, sim, reduced }) {
   const h = Math.round(w / ASPECT)
-  const still = reduced || document.hidden
+  // decided once, so a later re-render in a hidden tab can't replay the slide
+  const [still] = useState(() => reduced || document.hidden)
   // how far it still is from its place
   const enter = useMotionValue(still ? 0 : size.vw)
   const swing = useMotionValue(0)
@@ -420,18 +424,28 @@ export function BareRail({ children }) {
   useEffect(() => () => sim.stop(), [sim])
   useLayoutEffect(() => sim.enable(!reduced), [sim, reduced])
   const n = size.phone ? 3 : 5
-  const w = Math.round(size.phone ? Math.min(size.w * 0.45, 120) : Math.min(size.w * 0.62, 180))
+  // the last term keeps them from crossing on very narrow screens
+  const w = Math.round(Math.min(size.phone ? Math.min(size.w * 0.45, 120) : Math.min(size.w * 0.62, 180), (size.vw - 40) / 3))
   const gap = Math.min(w * 1.2, (size.vw - 40 - w) / (n - 1))
   return (
     // as tall as the loading rail, so the heading doesn't move when it takes over
-    <section aria-label="Pieces on the rail" style={{ minHeight: railHeight(size) + 56 }}>
+    <section aria-label="Pieces on the rail" className="flex flex-col" style={{ minHeight: railHeight(size) + 56 }}>
       <div className="relative" style={{ height: size.top + size.sag + Math.round((w / ASPECT) * 0.38) }}>
         <Rod size={size} />
         {Array.from({ length: n }, (_, i) => (
           <BareHanger key={i} index={i} x={size.vw / 2 + (i - (n - 1) / 2) * gap} w={w} size={size} sim={sim} reduced={reduced} />
         ))}
       </div>
-      <div className="flex flex-col items-center px-6 pt-5 text-center [@media(max-height:640px)]:!pt-2">{children}</div>
+      {/* the words ease in as the hangers arrive */}
+      <motion.div
+        initial={reduced ? false : { opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.35, duration: 0.6, ease: 'easeOut' }}
+        // in the middle of the room the jackets would take, so the page doesn't end in a blank
+        className="my-auto flex flex-col items-center px-6 py-5 text-center [@media(max-height:640px)]:!py-2"
+      >
+        {children}
+      </motion.div>
     </section>
   )
 }
