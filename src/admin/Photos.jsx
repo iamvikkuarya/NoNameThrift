@@ -31,6 +31,7 @@ export function Photos({ piece, patch }) {
     input.value = ''
     if (!file) return
     setError('')
+    const before = state[slot]
     set(slot, 'working')
     try {
       await api.upload(piece.code, slot, await shrink(file))
@@ -38,7 +39,8 @@ export function Photos({ piece, patch }) {
       setThumbs((t) => ({ ...t, [slot]: URL.createObjectURL(b) }))
       set(slot, 'ready')
     } catch (e) {
-      set(slot, null)
+      // an earlier cutout is still there, waiting to be finished
+      set(slot, before)
       setError(e.message)
     }
   }

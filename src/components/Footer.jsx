@@ -16,7 +16,7 @@ function scrollToY(el) {
   else window.scrollTo({ top: 0, behavior })
 }
 
-export function Footer() {
+export function Footer({ hasRest }) {
   // Past the end of the page, behind Safari's toolbar, the browser paints the page colour, which
   // left a pale strip under this footer. While the footer is in view, the page colour is its ink.
   // Newer iOS takes that colour from the body; #root keeps the rest of the page paper.
@@ -65,7 +65,7 @@ export function Footer() {
           <p className={label}>Go to</p>
           <div className="mt-2 grid grid-flow-col grid-cols-2 grid-rows-2 gap-x-4 md:mt-4 md:grid-flow-row md:grid-cols-1 md:grid-rows-none md:gap-3">
             <button type="button" className={link} onClick={() => scrollToY()}>The rail</button>
-            <button type="button" className={link} onClick={() => scrollToY(document.getElementById('the-rest'))}>The rest</button>
+            {hasRest && <button type="button" className={link} onClick={() => scrollToY(document.getElementById('the-rest'))}>The rest</button>}
             <a className={link} href={DM} target="_blank" rel="noopener noreferrer">DM us</a>
             <a className={link} href="/admin.html">Vault</a>
           </div>

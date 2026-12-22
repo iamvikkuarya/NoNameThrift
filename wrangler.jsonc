@@ -3,7 +3,7 @@
   "name": "no-name-thrift",
   "main": "worker/index.js",
   "compatibility_date": "2026-06-01",
-  "assets": { "not_found_handling": "single-page-application", "run_worker_first": ["/api/*", "/media/*"] },
+  "assets": { "not_found_handling": "404-page", "run_worker_first": ["/api/*", "/media/*"] },
   "d1_databases": [
     { "binding": "DB", "database_name": "no-name-thrift", "database_id": "9c25ca3e-858c-4a82-9074-8f99a3691da2" }
   ],

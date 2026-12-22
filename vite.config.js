@@ -20,6 +20,6 @@ export default defineConfig({
   // the dev server is sometimes opened to the Wi-Fi: never hand out raw photos or the admin key as files
   server: { fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.wrangler/**', '.dev.vars', '.dev.vars.*', '**/photos-original/**', '**/logo/**', '**/.playwright-mcp/**'] } },
   environments: {
-    client: { build: { rollupOptions: { input: Object.fromEntries(['index', 'admin', 'terms', 'privacy', 'refunds', 'shipping', 'contact', 'order', 'cart'].map((n) => [n, `${n}.html`])) } } },
+    client: { build: { rollupOptions: { input: Object.fromEntries(['index', 'admin', 'terms', 'privacy', 'refunds', 'shipping', 'contact', 'order', 'cart', '404'].map((n) => [n, `${n}.html`])) } } },
   },
 })

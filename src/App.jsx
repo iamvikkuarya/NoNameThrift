@@ -21,8 +21,10 @@ history.scrollRestoration = 'manual'
 let leftover = !!(history.state?.piece || history.state?.cart || history.state?.leftover)
 if (leftover) history.replaceState({ leftover: true }, '')
 addEventListener('popstate', (e) => {
-  if (!leftover || e.state?.leftover || e.state?.piece) return
+  if (!leftover || e.state?.leftover) return
   leftover = false
+  // the cart was open over a piece: Back shows that piece, and closing it must stop at the shop
+  if (e.state?.piece) return
   history.back()
 })
 
@@ -203,7 +205,7 @@ export default function App({ stock }) {
         {complete && (
           <>
             <Rest pieces={rest} hiddenCodes={views.map((v) => v.piece.code)} onOpen={openPiece} geometry={restGeometry} />
-            <Footer />
+            <Footer hasRest={rest.length > 0} />
           </>
         )}
       </div>

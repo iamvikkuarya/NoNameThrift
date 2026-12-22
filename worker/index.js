@@ -260,8 +260,11 @@ async function admin(request, env, path) {
   if (!kind && method === 'POST') {
     const bytes = await request.arrayBuffer()
     if (!bytes.byteLength || bytes.byteLength > 15e6) return fail(400, 'That photo is empty or too large.')
-    await env.PRIVATE.put(key('orig'), bytes, { httpMetadata: { contentType: 'image/jpeg' } })
-    if (slot === 'closeup') return publish(await webp(env, new Blob([bytes]).stream()))
+    const keep = () => env.PRIVATE.put(key('orig'), bytes, { httpMetadata: { contentType: 'image/jpeg' } })
+    if (slot === 'closeup') {
+      await keep()
+      return publish(await webp(env, new Blob([bytes]).stream()))
+    }
     let cut
     try {
       const out = await env.IMAGES.input(new Blob([bytes]).stream()).transform({ segment: 'foreground' }).output({ format: 'image/png' })
@@ -270,6 +273,8 @@ async function admin(request, env, path) {
       console.error(e)
       return fail(502, 'Background removal failed. Check your internet and try again.')
     }
+    // only now: a failed replacement must not leave the old cutout with the new photo
+    await keep()
     await env.PRIVATE.put(key('cut'), cut, { httpMetadata: { contentType: 'image/png' } })
     return json({ ok: true })
   }
