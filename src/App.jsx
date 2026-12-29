@@ -8,7 +8,7 @@ import { CartLink } from './components/CartButtons.jsx'
 import { CartDrawer } from './components/CartDrawer.jsx'
 
 // iOS animates its own back/forward swipe: by the time we hear about it, the other
-// page is already on screen, so playing our animation on top of it looks broken.
+// page is already on screen. So the product page isn't shown again: only the piece flies home.
 const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 
 const NONE = []
@@ -115,8 +115,9 @@ export default function App({ stock }) {
     const onPop = (e) => {
       const view = viewsRef.current.find((v) => !v.closing)
       const code = e.state?.piece
+      // other browsers that drew their own transition: nothing left for us to animate
       const instant = IOS || !!e.hasUAVisualTransition
-      if (view && view.piece.code !== code) closers.current.get(view.id)?.({ instant })
+      if (view && view.piece.code !== code) closers.current.get(view.id)?.(IOS ? { swiped: true } : { instant })
       else if (!view && code) {
         // Forward, back onto a piece
         const piece = all.find((p) => p.code === code)

@@ -144,8 +144,18 @@ export function Detail({ id, piece, from, instant, swap, rest, onSwap, closing: 
   const close = useCallback(async (opts) => {
     if (closing.current) return
     closing.current = true
-    // a back swipe: the landing page is already on screen, so just be gone
+    // the browser has already animated this: just be gone
     if (opts?.instant) return flushSync(() => onClosed(id))
+    // an iPhone back swipe has slid the shop into view: drop the product page at once and
+    // leave just the piece to fly home, unless its card is off screen
+    if (opts?.swiped) {
+      if (reduced || !fromRail(true)) return flushSync(() => onClosed(id))
+      dialog.current.scrollTop = 0
+      setShowBack(false)
+      turn.jump(0)
+      info.jump(0)
+      veil.jump(0)
+    }
     // Close, Escape and clicking away give back the history entry that opening added
     if (history.state?.piece === piece.code) history.back()
     // let clicks and hovers through to the rail while the piece flies home
