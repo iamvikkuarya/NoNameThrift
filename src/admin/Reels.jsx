@@ -2,24 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from './api.js'
 import { Button, Problem, Screen } from './ui.jsx'
 import { BAD_POST, readPost } from '../../worker/instagram.js'
+import { isHevc, withoutDetails } from './video.js'
 
 const input = 'mt-1 block w-full rounded-lg border border-neutral-300 px-3 text-base'
-
-// iPhones record HEVC ("High Efficiency") by default, which many phones and computers can't play.
-// Its name is in the file's index, the box called moov.
-async function isHevc(file) {
-  for (let at = 0; at + 16 <= file.size; ) {
-    const head = new DataView(await file.slice(at, at + 16).arrayBuffer())
-    let size = head.getUint32(0)
-    const type = String.fromCharCode(...new Uint8Array(head.buffer, 4, 4))
-    if (size === 1) size = Number(head.getBigUint64(8))
-    else if (size === 0) size = file.size - at
-    if (size < 8) return false
-    if (type === 'moov') return /hvc1|hev1|dvh1|dvhe/.test(new TextDecoder('latin1').decode(await file.slice(at, at + size).arrayBuffer()))
-    at += size
-  }
-  return false
-}
 
 // The first frame of the video, shown while it loads. Null if this browser won't give one up:
 // iPhones don't always, and the reel plays all the same.
@@ -81,10 +66,12 @@ export function Reels() {
     setProgress(0)
     try {
       if (await isHevc(file)) throw new Error('This video is in HEVC, which many phones can\'t play. On the iPhone, set Settings, Camera, Formats to Most Compatible and record again, or export it as H.264.')
-      const poster = await firstFrame(file)
+      // the place it was filmed stays on the phone
+      const video = await withoutDetails(file)
+      const poster = await firstFrame(video)
       // a login that has run out is found now, not after the whole video has been sent
       await api.reels()
-      const { id } = await api.addReel(post, file, setProgress)
+      const { id } = await api.addReel(post, video, setProgress)
       // the video is on the site by now, so a lost picture is not a failed upload
       if (poster) await api.reelPoster(id, poster).catch(() => {})
       setLink('')
