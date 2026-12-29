@@ -111,6 +111,11 @@ export function createSim() {
     face(i) {
       facing = i
     },
+    // lets the jacket facing you swing freely for a moment before it is calmed again
+    loosen(i) {
+      const b = bodies.get(i)
+      if (b) b.held = -1
+    },
     enable(on) {
       enabled = on
       if (on) return

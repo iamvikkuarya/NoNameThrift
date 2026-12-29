@@ -187,7 +187,10 @@ function Piece({ piece, index, count, intro, active, hidden, size, scrollX, sway
     const landed = wasHidden.current && !hidden
     wasHidden.current = hidden
     sim.pin(index, hidden)
-    if (landed) sim.kick(index, swipedHome.delete(piece.code) ? PHYS.swiped : PHYS.land)
+    if (!landed) return
+    const swiped = swipedHome.delete(piece.code)
+    if (swiped) sim.loosen(index)
+    sim.kick(index, swiped ? PHYS.swiped : PHYS.land)
   }, [hidden, index, sim, piece.code])
 
   // Each effect only runs when its own target changes.
