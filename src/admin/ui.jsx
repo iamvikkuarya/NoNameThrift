@@ -11,7 +11,8 @@ export function Screen({ title, back, onBack, right, width = 'sm', children, foo
         <h1 className="flex-1 text-base font-medium">{title}</h1>
         {right && <span className="pr-2 text-sm text-neutral-500">{right}</span>}
       </header>
-      <main className="flex flex-1 flex-col gap-3 p-4 md:gap-4 md:p-6">{children}</main>
+      {/* a long name or address with no spaces breaks rather than pushing off the screen */}
+      <main className="flex flex-1 flex-col gap-3 p-4 wrap-anywhere md:gap-4 md:p-6 [&_button]:wrap-normal">{children}</main>
       {footer && <footer className="sticky bottom-0 border-t border-neutral-200 bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:flex md:justify-end md:px-6 md:[&>button]:w-64">{footer}</footer>}
     </div>
   )
@@ -32,7 +33,7 @@ export const Problem = ({ children }) =>
 
 export function Tabs({ items, value, onChange }) {
   return (
-    <div className="flex gap-2">
+    <div className="flex flex-wrap gap-2">
       {items.map(([id, label]) => (
         <button key={id} type="button" onClick={() => onChange(id)} aria-pressed={id === value}
           className="h-11 min-w-11 rounded-lg bg-neutral-100 px-3 text-sm capitalize aria-pressed:bg-neutral-900 aria-pressed:text-white">

@@ -87,6 +87,7 @@ export function Reels() {
 
   const remove = async (r) => {
     if (!confirm('Remove this reel from the site? It stays on Instagram.')) return
+    setError('')
     try {
       await api.removeReel(r.id)
     } catch (e) {
@@ -120,8 +121,10 @@ export function Reels() {
               <a href={r.video} target="_blank" rel="noopener noreferrer" aria-label="Watch this video" className="h-20 w-12 flex-none overflow-hidden rounded-lg bg-neutral-100">
                 {r.poster && <img src={r.poster} alt="" className="h-full w-full object-cover" />}
               </a>
-              <a href={r.link} target="_blank" rel="noopener noreferrer" className="flex h-11 min-w-0 flex-1 items-center text-sm underline">Instagram post</a>
-              <button type="button" onClick={() => remove(r)} className="h-11 flex-none rounded-lg border border-neutral-300 px-3 text-sm">Remove</button>
+              <div className="flex min-w-0 flex-1 flex-col items-start">
+                <a href={r.link} target="_blank" rel="noopener noreferrer" className="flex min-h-11 max-w-full items-center text-sm underline">Instagram post</a>
+                <button type="button" onClick={() => remove(r)} className="h-11 rounded-lg border border-neutral-300 px-3 text-sm">Remove</button>
+              </div>
             </div>
           )} />
       )}

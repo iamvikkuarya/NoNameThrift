@@ -193,7 +193,7 @@ function Row({ p, bare }) {
           {[p.code, p.size, p.price && `₹${p.price.toLocaleString('en-IN')}`].filter(Boolean).join(' · ')}
         </span>
       </span>
-      {p.status === 'sold' && <span className="rounded-md bg-red-50 px-2 py-1 text-xs text-red-800">Sold</span>}
+      {p.status === 'sold' && <span className="flex-none rounded-md bg-red-50 px-2 py-1 text-xs text-red-800">Sold</span>}
       {!bare && <span aria-hidden="true" className="pr-1 text-neutral-400">›</span>}
     </a>
   )

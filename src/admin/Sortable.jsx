@@ -46,7 +46,7 @@ export function Sortable({ section, list, locked, reload, onError, onSave, name,
   }
 
   return (
-    <ol className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+    <ol className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] gap-3">
       {shown.map((p, i) => (
         <li key={p.code} data-sort={section} data-code={p.code}
           className={`flex min-w-0 items-center rounded-xl border ${dragging === p.code ? 'border-neutral-900 bg-neutral-100 ring-1 ring-neutral-900' : 'border-neutral-200'}`}>
