@@ -574,14 +574,6 @@ export function Rail({ pieces, onReady, openCode, hiddenCodes, onOpen, geometry 
   const openedByKey = useRef(false)
   const drag = useRef(null)
   const suppressClick = useRef(false)
-  const [touch, setTouch] = useState(() => window.matchMedia('(hover: none)').matches)
-
-  useEffect(() => {
-    const mq = window.matchMedia('(hover: none)')
-    const on = () => setTouch(mq.matches)
-    mq.addEventListener('change', on)
-    return () => mq.removeEventListener('change', on)
-  }, [])
 
   const { scrollX } = useScroll({ container: scroller })
   const velocity = useVelocity(scrollX)
@@ -806,15 +798,6 @@ export function Rail({ pieces, onReady, openCode, hiddenCodes, onOpen, geometry 
 
   const shown = active != null ? pieces[active] : null
   const n = pieces.length
-  const hint = touch
-    ? size.phone
-      ? 'swipe to browse'
-      : 'tap a piece'
-    : size.phone
-      ? 'scroll or drag to browse'
-      : size.overflow
-        ? 'hover to look, scroll or drag to browse'
-        : 'hover to look, click to open'
 
   return (
     <section aria-label="Pieces on the rail">
@@ -887,11 +870,7 @@ export function Rail({ pieces, onReady, openCode, hiddenCodes, onOpen, geometry 
               {shown.sold && <span className="ml-2 bg-red px-1.5 text-lg uppercase text-ink">Sold</span>}
             </p>
           </motion.div>
-        ) : (
-          <p className="pt-2 type-label text-muted">
-            {n} {n === 1 ? 'piece' : 'pieces'} on the rail · {hint}
-          </p>
-        )}
+        ) : null}
       </div>
     </section>
   )
