@@ -5,6 +5,7 @@ import { ORDERS_TABLE, adminOrders, settle, shopCheckout } from './checkout.js'
 import { configured } from './phonepe.js'
 import { BAD_PRICE, readPrice } from './price.js'
 import { BAD_POST, readPost } from './instagram.js'
+import { REELS_TABLE, adminReels, publicReels, reelFile } from './reels.js'
 
 const SLOTS = ['front', 'back', 'side', 'closeup']
 const TEXT = ['name', 'size', 'condition', 'about', 'fabric', 'chest', 'length', 'fit', 'flaws']
@@ -29,6 +30,7 @@ function init(db) {
         name TEXT, size TEXT, condition TEXT, about TEXT, fabric TEXT, chest TEXT, length TEXT, fit TEXT, flaws TEXT,
         front TEXT, back TEXT, side TEXT, closeup TEXT)`),
       db.prepare(ORDERS_TABLE),
+      db.prepare(REELS_TABLE),
     ])
     // where the jacket is meant to go: 1 = rail (needs a side photo), 0 = the rest
     const cols = await db.prepare('PRAGMA table_info(pieces)').all()
@@ -154,6 +156,8 @@ async function admin(request, env, path) {
   const method = request.method
   const orders = await adminOrders(request, env, path)
   if (orders) return orders
+  const reels = await adminReels(request, env, path)
+  if (reels) return reels
   if (path === 'pieces' && method === 'GET') {
     const { results } = await db.prepare('SELECT * FROM pieces ORDER BY num DESC').all()
     return json(results.map(shape))
@@ -311,6 +315,7 @@ export default {
       } catch {
         return new Response('Not found', { status: 404 })
       }
+      if (name.startsWith('reels/')) return reelFile(request, env.PHOTOS, name)
       const obj = await env.PHOTOS.get(name)
       if (!obj) return new Response('Not found', { status: 404 })
       return new Response(obj.body, { headers: { 'content-type': 'image/webp', 'cache-control': 'public, max-age=31536000, immutable' } })
@@ -324,6 +329,7 @@ export default {
         const { results } = await env.DB.prepare("SELECT * FROM pieces WHERE (status IN ('live', 'sold') OR num = ?) AND front IS NOT NULL ORDER BY rail_position IS NULL, rail_position, rest_position IS NULL, rest_position, num").bind(preview).all()
         return json(results.map((r) => ({ ...forShop(r), pay: configured(env) })))
       }
+      if (url.pathname === '/api/reels' && request.method === 'GET') return json(await publicReels(env.DB))
       if (url.pathname.startsWith('/api/admin/')) {
         if (!(await authed(request, env))) return fail(401, 'Wrong admin key.')
         // the login cookie goes along with requests other sites make, so changes must come from ours

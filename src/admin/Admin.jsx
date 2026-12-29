@@ -7,6 +7,7 @@ import { Align } from './Align.jsx'
 import { Details } from './Details.jsx'
 import { Review } from './Review.jsx'
 import { Orders } from './Orders.jsx'
+import { Reels } from './Reels.jsx'
 
 const STEPS = { photos: Photos, cutout: Cutout, align: Align, details: Details, review: Review }
 
@@ -69,6 +70,7 @@ export function Admin() {
     )
 
   if (hash === '#/orders') return <Orders />
+  if (hash === '#/reels') return <Reels />
   const [, code, step] = hash.match(/^#\/(NN-\d+)\/(\w+)/) || []
   const piece = pieces.find((p) => p.code === code)
   const Step = STEPS[step]
@@ -140,7 +142,7 @@ function Inventory({ pieces, reload }) {
   }
   return (
     <Screen title="Inventory" width="lg"
-      right={<span className="flex"><a href="#/orders" className="flex h-11 items-center rounded-lg px-3 text-neutral-700 hover:bg-neutral-100">Orders</a><button type="button" onClick={logOut} className="h-11 rounded-lg px-3 text-neutral-700 hover:bg-neutral-100">Log out</button></span>}
+      right={<span className="flex"><a href="#/reels" className="flex h-11 items-center rounded-lg px-3 text-neutral-700 hover:bg-neutral-100">Reels</a><a href="#/orders" className="flex h-11 items-center rounded-lg px-3 text-neutral-700 hover:bg-neutral-100">Orders</a><button type="button" onClick={logOut} className="h-11 rounded-lg px-3 text-neutral-700 hover:bg-neutral-100">Log out</button></span>}
       footer={<Button onClick={add} disabled={busy}>Add a piece</Button>}>
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:gap-4">
       <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or code" aria-label="Search pieces"

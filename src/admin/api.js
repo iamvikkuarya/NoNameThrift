@@ -25,7 +25,56 @@ async function request(path, opts = {}) {
 const send = (path, method, data) =>
   request(path, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) }).then((r) => r.json())
 
+// fetch can't say how far an upload has got, so this one is by hand. It gives up if nothing
+// moves for a minute rather than spinning for ever.
+function sendVideo(link, file, onProgress) {
+  return new Promise((ok, no) => {
+    const x = new XMLHttpRequest()
+    let timer
+    let sent = false
+    const wait = (ms = 60000) => {
+      clearTimeout(timer)
+      timer = setTimeout(() => x.abort(), ms)
+    }
+    const stop = (error) => {
+      clearTimeout(timer)
+      no(new Error(error))
+    }
+    x.open('POST', `/api/admin/reels?link=${encodeURIComponent(link)}`)
+    x.setRequestHeader('x-admin-key', getKey() ?? '')
+    x.setRequestHeader('content-type', file.type || 'video/mp4')
+    x.upload.onprogress = (e) => {
+      if (!sent) wait()
+      if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100))
+    }
+    // all sent: the server may still be saving it, so give the answer longer
+    x.upload.onload = () => {
+      sent = true
+      wait(180000)
+    }
+    x.onload = () => {
+      clearTimeout(timer)
+      let body
+      try {
+        body = JSON.parse(x.responseText)
+      } catch {
+        // an error page rather than our answer
+      }
+      if (x.status === 200 && body?.id) ok(body)
+      else no(new Error(body?.error || `Upload failed (${x.status})`))
+    }
+    x.onerror = () => stop('The upload was cut off. Check your connection and try again.')
+    x.onabort = () => stop(sent ? 'No answer from the server. Check the list below before trying again.' : 'The upload stopped moving. Try again on a better connection.')
+    wait()
+    x.send(file)
+  })
+}
+
 export const api = {
+  reels: () => request('reels').then((r) => r.json()),
+  addReel: sendVideo,
+  reelPoster: (id, blob) => request(`reels/${id}/poster`, { method: 'PUT', headers: { 'content-type': 'image/jpeg' }, body: blob }),
+  removeReel: (id) => request(`reels/${id}`, { method: 'DELETE' }),
   orders: () => request('orders').then((r) => r.json()),
   shipped: (id) => request(`orders/${id}/shipped`, { method: 'POST' }),
   list: () => request('pieces').then((r) => r.json()),

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { BareRail, EmptyRail, Rail } from './components/Rail.jsx'
 import { Rest } from './components/Rest.jsx'
+import { Reels, useReels } from './components/Reels.jsx'
 import { Detail } from './components/Detail.jsx'
 import { Footer } from './components/Footer.jsx'
 import { CartLink } from './components/CartButtons.jsx'
@@ -74,6 +75,7 @@ export default function App({ stock }) {
   const restGeometry = useRef(null)
   const geometry = useRef((code, home) => railGeometry.current?.(code, home) || restGeometry.current?.(code, home))
   const open = views.find((v) => !v.closing)
+  const reels = useReels()
 
   const openPiece = useCallback((piece, instant = false) => {
     const now = viewsRef.current
@@ -127,11 +129,22 @@ export default function App({ stock }) {
 
   // the page is only tall enough to scroll back once the grid and footer are in
   const complete = !loading && (railReady || !pieces.length)
+  // someone who has started moving about is not to be pulled back to where they were
+  useEffect(() => {
+    if (!returnTo) return
+    const moved = ['wheel', 'touchstart', 'keydown', 'pointerdown']
+    const drop = () => {
+      returnTo = 0
+    }
+    moved.forEach((e) => window.addEventListener(e, drop, { once: true, passive: true }))
+    return () => moved.forEach((e) => window.removeEventListener(e, drop))
+  }, [])
   useLayoutEffect(() => {
-    if (!complete || !returnTo) return
+    // the reels sit above the grid, so the place isn't right until they are in
+    if (!complete || !reels || !returnTo) return
     window.scrollTo(0, returnTo)
     returnTo = 0
-  }, [complete])
+  }, [complete, reels])
 
   const locked = views.length > 0
   useLayoutEffect(() => {
@@ -204,6 +217,7 @@ export default function App({ stock }) {
 
         {complete && (
           <>
+            {reels && <Reels reels={reels} covered={!!open} />}
             <Rest pieces={rest} hiddenCodes={views.map((v) => v.piece.code)} onOpen={openPiece} geometry={restGeometry} />
             <Footer hasRest={rest.length > 0} />
           </>
