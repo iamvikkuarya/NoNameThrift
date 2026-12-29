@@ -350,6 +350,21 @@ function Rod({ size }) {
 
 const railHeight = (size) => Math.round(size.top + size.sag + size.h * size.forward + 24)
 
+// Only said when loading is taking a while. The clock starts the first time it is asked for, so
+// handing over from the empty rail to the loading one doesn't start the wait again.
+let loadingSince
+function Loading() {
+  const [delay] = useState(() => {
+    loadingSince ??= performance.now()
+    return Math.max(0, 1.5 - (performance.now() - loadingSince) / 1000)
+  })
+  return (
+    <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay }} className="pt-2 type-label text-muted">
+      Bringing out the rail…
+    </motion.p>
+  )
+}
+
 // The rod on its own, drawn while the stock is still on its way. Same size as a full rail,
 // so nothing shifts when the jackets arrive.
 export function EmptyRail() {
@@ -360,10 +375,7 @@ export function EmptyRail() {
         <Rod size={size} />
       </div>
       <div className="flex min-h-14 flex-col items-center px-6 text-center">
-        {/* only said when it is taking a while */}
-        <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.5 }} className="pt-2 type-label text-muted">
-          Bringing out the rail…
-        </motion.p>
+        <Loading />
       </div>
     </section>
   )
@@ -858,7 +870,7 @@ export function Rail({ pieces, onReady, openCode, hiddenCodes, onOpen, geometry 
 
       <div className="flex min-h-14 flex-col items-center px-6 text-center" aria-live="polite">
         {intro === 'wait' ? (
-          <p className="animate-pulse pt-2 type-label text-muted motion-reduce:animate-none">Bringing out the rail…</p>
+          <Loading />
         ) : shown ? (
           <motion.div key={shown.code} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22 }} className="flex flex-wrap items-baseline justify-center gap-x-3 gap-y-1.5">
             <p className="basis-full font-display text-2xl font-extrabold uppercase leading-none [@media(max-height:500px)]:basis-auto">{shown.name}</p>
