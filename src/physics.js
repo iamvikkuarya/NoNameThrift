@@ -20,6 +20,7 @@ export const PHYS = {
   ripple: 0.06, // s for the knock to travel one jacket along
   turn: 16, // deg/s as a jacket turns to face you
   land: 24, // deg/s as a jacket is hung back up from the detail view
+  swiped: 70, // deg/s on arriving back by an iPhone swipe, where the sway is the only animation
   // the page being scrolled up or down
   scroll: 9, // deg/s of kick per px/ms of scroll speed
   scrollDeadZone: 0.15, // px/ms; slower than this does nothing
@@ -124,3 +125,6 @@ export function createSim() {
     },
   }
 }
+
+// pieces closed by a swipe, for the rail to give a bigger sway as they hang back up
+export const swipedHome = new Set()

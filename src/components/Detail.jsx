@@ -4,6 +4,7 @@ import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 
 import { ASPECT, Garment, Hook } from './Garment.jsx'
 import { tiltFor } from './Rest.jsx'
 import { byKeyboard } from '../input.js'
+import { swipedHome } from '../physics.js'
 import { AddToCart } from './CartButtons.jsx'
 import { InstagramPost } from './InstagramPost.jsx'
 
@@ -146,15 +147,11 @@ export function Detail({ id, piece, from, instant, swap, rest, onSwap, closing: 
     closing.current = true
     // the browser has already animated this: just be gone
     if (opts?.instant) return flushSync(() => onClosed(id))
-    // an iPhone back swipe has slid the shop into view: drop the product page at once and
-    // leave just the piece to fly home, unless its card is off screen
+    // an iPhone back swipe has already slid the shop into view, with the piece on the rail:
+    // drawing it large again would make it jump, so it only sways where it hangs
     if (opts?.swiped) {
-      if (reduced || !fromRail(true)) return flushSync(() => onClosed(id))
-      dialog.current.scrollTop = 0
-      setShowBack(false)
-      turn.jump(0)
-      info.jump(0)
-      veil.jump(0)
+      swipedHome.add(piece.code)
+      return flushSync(() => onClosed(id))
     }
     // Close, Escape and clicking away give back the history entry that opening added
     if (history.state?.piece === piece.code) history.back()

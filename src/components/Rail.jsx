@@ -10,7 +10,7 @@ import {
   useVelocity,
 } from 'motion/react'
 import { ASPECT, Garment, Hook, HOOK_Y } from './Garment.jsx'
-import { createSim, PHYS } from '../physics.js'
+import { createSim, PHYS, swipedHome } from '../physics.js'
 
 // Half the width the jacket actually fills inside its cutout canvas, for hit-testing.
 const HALF = 0.48
@@ -187,8 +187,8 @@ function Piece({ piece, index, count, intro, active, hidden, size, scrollX, sway
     const landed = wasHidden.current && !hidden
     wasHidden.current = hidden
     sim.pin(index, hidden)
-    if (landed) sim.kick(index, PHYS.land)
-  }, [hidden, index, sim])
+    if (landed) sim.kick(index, swipedHome.delete(piece.code) ? PHYS.swiped : PHYS.land)
+  }, [hidden, index, sim, piece.code])
 
   // Each effect only runs when its own target changes.
   useEffect(() => {
