@@ -101,12 +101,12 @@ export function Reels({ reels, covered }) {
   if (!reels.length) return null
   return (
     <section aria-labelledby="reels-title" className="px-5 py-14 md:px-10 md:py-20 [&:has(+#the-rest)]:pb-0">
-      <h2 id="reels-title" className="font-display text-5xl font-extrabold uppercase leading-[0.88] md:text-7xl">
+      <h2 id="reels-title" className="font-display text-5xl font-extrabold uppercase leading-[0.88]">
         In the wild<span className="text-red">.</span>
       </h2>
       <ul className="mt-6 flex snap-x snap-mandatory gap-3 overflow-x-auto p-1 [justify-content:safe_center] md:gap-5">
         {reels.map((r, i) => (
-          <li key={r.id} className="w-[min(70vw,280px,45svh)] shrink-0 snap-center">
+          <li key={r.id} className="w-[min(70vw,280px,45svh)] shrink-0 snap-center md:w-[min(220px,32svh)]">
             <Reel reel={r} number={i + 1} stopped={covered || dialog} loud={loud === r.id} onLoud={setter(r.id)} />
           </li>
         ))}

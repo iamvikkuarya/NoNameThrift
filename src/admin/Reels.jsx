@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from './api.js'
 import { Button, Problem, Screen } from './ui.jsx'
+import { Sortable } from './Sortable.jsx'
 import { BAD_POST, readPost } from '../../worker/instagram.js'
 import { isHevc, withoutDetails } from './video.js'
 
@@ -111,15 +112,19 @@ export function Reels() {
         <Button type="submit" disabled={busy || !file || !post}>{busy ? `Uploading ${progress}%` : 'Add to site'}</Button>
       </form>
       {reels?.length === 0 && <p className="py-6 text-center text-sm text-neutral-500">No reels on the site yet.</p>}
-      <ul className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {reels?.map((r) => (
-          <li key={r.id} className="flex flex-col gap-2 rounded-xl border border-neutral-200 p-2">
-            <video src={r.video} poster={r.poster ?? undefined} controls playsInline preload="none" className="aspect-[9/16] w-full rounded-lg bg-neutral-100 object-cover" />
-            <a href={r.link} target="_blank" rel="noopener noreferrer" className="flex h-11 items-center justify-center text-sm underline">Instagram post</a>
-            <Button quiet onClick={() => remove(r)}>Remove</Button>
-          </li>
-        ))}
-      </ul>
+      {reels?.length > 1 && <p className="text-xs text-neutral-500 lg:text-sm">Drag ⠿ to set the order. Number 1 shows first. A new reel goes to the front.</p>}
+      {reels?.length > 0 && (
+        <Sortable section="reels" list={reels.map((r) => ({ ...r, code: r.id }))} reload={load} onError={setError}
+          onSave={api.orderReels} name={(r) => `reel ${r.link}`} render={(r) => (
+            <div className="flex items-center gap-3 p-2">
+              <a href={r.video} target="_blank" rel="noopener noreferrer" aria-label="Watch this video" className="h-20 w-12 flex-none overflow-hidden rounded-lg bg-neutral-100">
+                {r.poster && <img src={r.poster} alt="" className="h-full w-full object-cover" />}
+              </a>
+              <a href={r.link} target="_blank" rel="noopener noreferrer" className="flex h-11 min-w-0 flex-1 items-center text-sm underline">Instagram post</a>
+              <button type="button" onClick={() => remove(r)} className="h-11 flex-none rounded-lg border border-neutral-300 px-3 text-sm">Remove</button>
+            </div>
+          )} />
+      )}
     </Screen>
   )
 }

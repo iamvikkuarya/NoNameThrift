@@ -35,8 +35,9 @@ function init(db) {
     // where the jacket is meant to go: 1 = rail (needs a side photo), 0 = the rest
     const cols = await db.prepare('PRAGMA table_info(pieces)').all()
     const orderCols = await db.prepare('PRAGMA table_info(orders)').all()
+    const reelCols = await db.prepare('PRAGMA table_info(reels)').all()
     const add = async (name, type, table = 'pieces') => {
-      if ((table === 'orders' ? orderCols : cols).results.some((c) => c.name === name)) return
+      if ({ pieces: cols, orders: orderCols, reels: reelCols }[table].results.some((c) => c.name === name)) return
       // right after a deploy, another copy of the server may add it first
       await db.prepare(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`).run().catch((e) => {
         if (!/duplicate column/i.test(e.message)) throw e
@@ -51,6 +52,8 @@ function init(db) {
     await add('url', 'TEXT', 'orders')
     await add('token', 'TEXT', 'orders')
     await add('instagram', 'TEXT')
+    // place in the reel row, lowest first; none yet means it is new and goes to the front
+    await add('position', 'INTEGER', 'reels')
   })().catch((e) => {
     ready = null
     throw e

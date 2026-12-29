@@ -73,6 +73,7 @@ function sendVideo(link, file, onProgress) {
 export const api = {
   reels: () => request('reels').then((r) => r.json()),
   addReel: sendVideo,
+  orderReels: (ids) => send('reels/order', 'POST', { ids }),
   reelPoster: (id, blob) => request(`reels/${id}/poster`, { method: 'PUT', headers: { 'content-type': 'image/jpeg' }, body: blob }),
   removeReel: (id) => request(`reels/${id}`, { method: 'DELETE' }),
   orders: () => request('orders').then((r) => r.json()),

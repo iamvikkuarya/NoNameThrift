@@ -12,7 +12,7 @@ const json = (data, status = 200) => Response.json(data, { status, headers: { 'c
 const fail = (status, error) => json({ error }, status)
 
 export async function publicReels(db) {
-  const { results } = await db.prepare('SELECT * FROM reels WHERE video IS NOT NULL ORDER BY posted DESC').all()
+  const { results } = await db.prepare('SELECT * FROM reels WHERE video IS NOT NULL ORDER BY position IS NOT NULL, position, posted DESC').all()
   return results.map((r) => ({ id: r.id, link: r.permalink, video: `/media/${r.video}`, poster: r.poster && `/media/${r.poster}` }))
 }
 
@@ -26,6 +26,14 @@ export async function adminReels(request, env, path) {
   if (!id && method === 'GET') return json(await publicReels(db))
   if (!env.PHOTOS) return fail(503, "Photo storage isn't switched on yet.")
   const size = Number(request.headers.get('content-length'))
+
+  if (id === 'order' && !poster && method === 'POST') {
+    const { ids } = await request.json()
+    const now = new Set((await publicReels(db)).map((r) => r.id))
+    if (!Array.isArray(ids) || ids.length !== now.size || new Set(ids).size !== ids.length || !ids.every((i) => now.has(i))) return fail(409, 'The list has changed. Reload and try again.')
+    if (ids.length) await db.batch(ids.map((reel, i) => db.prepare('UPDATE reels SET position = ? WHERE id = ?').bind(i, reel)))
+    return json({ ok: true })
+  }
 
   if (!id && method === 'POST') {
     const link = readPost(new URL(request.url).searchParams.get('link'))
